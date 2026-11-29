@@ -1,6 +1,6 @@
 import fieldRegister from 'agentic-gateway/connectors/moomoo-fields.json' with { type: 'json' };
 import { arkTools, rankingTools, regionalIpoTools, researchRestTools, researchTools, sessionTools } from '../src/moomoo-research-tools.mjs';
-import { buildMoomooSessionArguments, buildMoomooCapitalFlowArguments, describeMoomooCapitalFlow, buildMoomooAnalystConsensusArguments, describeMoomooAnalystConsensus, buildMoomooCorporateActionsArguments, describeMoomooCorporateActions, buildMoomooMarketRequest, projectMoomooMarketResponse, marketRestRoutes } from 'agentic-gateway/connectors/moomoo-market-rest';
+import { buildMoomooSessionArguments, buildMoomooCapitalFlowArguments, describeMoomooCapitalFlow, buildMoomooAnalystConsensusArguments, describeMoomooAnalystConsensus, buildMoomooCorporateActionsArguments, describeMoomooCorporateActions, buildMoomooFinancialsArguments, describeMoomooFinancials, buildMoomooMarketRequest, projectMoomooMarketResponse, marketRestRoutes } from 'agentic-gateway/connectors/moomoo-market-rest';
 import { requireThat, sha } from './core.mjs';
 import { researchMapping } from './moomoo-research.mjs';
 
@@ -24,6 +24,7 @@ export const marketRestSpecs = Object.fromEntries(Object.entries({
   'read.analyst-consensus': 'quote_research_analyst_consensus',
   'read.stock-splits': 'quote_corporate_actions_stock_splits',
   'read.stock-buybacks': 'quote_corporate_actions_buybacks',
+  'read.revenue-breakdown': 'quote_financials_revenue_breakdown',
   ...Object.fromEntries(Object.entries(researchTools).filter(([operation]) => operation.startsWith('read.company-'))),
 }).map(([operation, tool]) => {
   const [method, path] = marketRestRoutes[tool].split(' ');
@@ -103,6 +104,22 @@ export function corporateMcpArguments(spec, inputs, allowed) {
   const { grant, ...parameters } = inputs;
   requireThat(allowed.name === spec.tool && allowed.inputs_digest === sha(parameters), 'SCOPE_DENIED');
   return buildMoomooCorporateActionsArguments(spec.tool, parameters);
+}
+
+const financialProfile = 'moomoo-financials-mcp/v1';
+const financialTools = Object.freeze({ 'read.revenue-breakdown': 'quote_financials_revenue_breakdown' });
+export const financialMcpSpecs = Object.fromEntries(Object.entries(financialTools).map(([op, tool]) => [op,
+  { profile: financialProfile, tool, rows_path: [], pin_inputs: true, projection_digest: sha(describeMoomooFinancials(tool)) }]));
+export function isFinancialMcp(operation, spec) {
+  return Object.hasOwn(financialTools, operation) || Object.values(financialTools).includes(spec.tool) || spec.profile === financialProfile;
+}
+export function verifyFinancialMcp(operation, spec) {
+  requireThat(Object.hasOwn(financialMcpSpecs, operation) && sha(financialMcpSpecs[operation]) === sha(spec), 'INVALID_MAPPING');
+}
+export function financialMcpArguments(spec, inputs, allowed) {
+  const { grant, ...parameters } = inputs;
+  requireThat(allowed.name === spec.tool && allowed.inputs_digest === sha(parameters), 'SCOPE_DENIED');
+  return buildMoomooFinancialsArguments(spec.tool, parameters);
 }
 
 export const marketRestMapping = { protocol: '1.0', operations: { ...researchMapping.operations, ...marketRestSpecs } };

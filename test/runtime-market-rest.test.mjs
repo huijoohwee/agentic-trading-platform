@@ -145,6 +145,14 @@ test('running gateway signs current and historical market REST reads, replays th
           { year: '2026', annual_dividend_per_share: '9007199254740993.1000', annual_dividend_yield: '2e-05', currency: 'USD' },
           { year: '2025', annual_dividend_per_share: '1.1250', annual_dividend_yield: '2.2500', currency: 'USD' },
         ] }],
+    ['read.revenue-breakdown', { symbol, date: 20251231, financial_type: 1, currency_code: 'HKD' }, 'GET',
+      symbol + '/financials/revenue-breakdown?date=20251231&financial_type=1&currency_code=HKD', null,
+      { period: '2025/FY', currency_code: 'HKD',
+        breakdown_list: [
+          { type: 1, item_list: [{ name: 'Product A', main_oper_income: '9007199254740993.1000', ratio: '62.5000' }] },
+          { type: 4, item_list: [{ name: 'Region A', main_oper_income: '123456789.0000', ratio: '37.5000' }] }],
+        screen_date_list: [{ date: 20251231, period_text: '2025/FY', financial_type: 1 },
+          { date: 20241231, period_text: '2024/FY', financial_type: 1 }] }],
     ['read.economic-calendar', { begin_date: '2026-06-03', star: 3, page_size: 1 }, 'GET',
       'economic-calendar/list?begin_date=2026-06-03&star=3&page_size=1', null,
       { items: [{ article_id: '1000200030004000', item_type: 'ECONOMIC_DATA', title: 'Release', timestamp: Math.floor(time / 1000),
@@ -350,4 +358,12 @@ test('running gateway signs current and historical market REST reads, replays th
   assert.equal(dividend.next_statement, 'USD 0.2750 per share');
   assert.deepEqual(dividend.annual_dividends.map(row => [row.year, row.annual_dividend_per_share, row.annual_dividend_yield]),
     [['2026', '9007199254740993.1000', '2e-05'], ['2025', '1.1250', '2.2500']]);
+  const revenue = pages['read.revenue-breakdown'][0];
+  assert.equal(revenue.symbol, symbol);
+  assert.equal(revenue.period, '2025/FY');
+  assert.equal(revenue.currency_code, 'HKD');
+  assert.deepEqual(revenue.breakdown_list.map(dimension => dimension.type), [1, 4]);
+  assert.equal(revenue.breakdown_list[0].item_list[0].main_oper_income, '9007199254740993.1000');
+  assert.equal(revenue.breakdown_list[0].item_list[0].ratio, '62.5000');
+  assert.deepEqual(revenue.screen_date_list.map(row => [row.date, row.financial_type]), [[20251231, 1], [20241231, 1]]);
 });

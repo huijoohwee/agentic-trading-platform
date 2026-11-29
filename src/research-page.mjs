@@ -105,6 +105,41 @@ function validateDividendStatisticsRow(row, symbol) {
   }
 }
 
+const revenueBreakdownTypes = new Set([1, 2, 4, 8]);
+const revenueFinancialTypes = new Set([0, 1, 2, 3, 4, 5, 6, 7, 8]);
+function revenueText(value, max) {
+  return typeof value === 'string' && value.length > 0 && value.length <= max && value.isWellFormed() &&
+    Array.from(value).every(char => { const code = char.charCodeAt(0); return code > 31 && code !== 127; });
+}
+function revenueDecimal(value) {
+  return typeof value === 'string' && value.length <= 96 && decimal.test(value) && Number.isFinite(Number(value));
+}
+function validateRevenueBreakdownRow(row, symbol) {
+  check(row.symbol === (symbol ?? row.symbol), 'A saved revenue row has the wrong symbol.');
+  check(revenueText(row.period, 64), 'Invalid revenue period.');
+  check(typeof row.currency_code === 'string' && /^[A-Z]{1,10}$/.test(row.currency_code), 'Invalid revenue currency.');
+  check(Array.isArray(row.breakdown_list) && row.breakdown_list.length <= 4, 'Invalid revenue dimensions.');
+  const types = row.breakdown_list.map(item => item.type);
+  check(types.every(type => revenueBreakdownTypes.has(type)) && new Set(types).size === types.length, 'Invalid revenue dimension type.');
+  for (const dimension of row.breakdown_list) {
+    check(Array.isArray(dimension.item_list) && dimension.item_list.length > 0 && dimension.item_list.length <= 600, 'Invalid revenue items.');
+    const names = dimension.item_list.map(item => item.name);
+    check(names.every(name => revenueText(name, 512)) && new Set(names).size === names.length, 'Invalid revenue item name.');
+    for (const item of dimension.item_list) {
+      check(revenueDecimal(item.main_oper_income), 'Invalid revenue amount.');
+      check(revenueDecimal(item.ratio) && Number(item.ratio) >= 0 && Number(item.ratio) <= 100, 'Invalid revenue ratio.');
+    }
+  }
+  check(Array.isArray(row.screen_date_list) && row.screen_date_list.length <= 600, 'Invalid revenue periods.');
+  const keys = row.screen_date_list.map(item => item.date + ':' + item.financial_type);
+  check(new Set(keys).size === keys.length, 'Duplicate revenue period.');
+  for (const period of row.screen_date_list) {
+    check(Number.isSafeInteger(period.date) && period.date >= 0 && period.date <= 99999999999, 'Invalid revenue period date.');
+    check(revenueFinancialTypes.has(period.financial_type), 'Invalid revenue financial type.');
+    check(revenueText(period.period_text, 64), 'Invalid revenue period text.');
+  }
+}
+
 function pagination(page, required, operation, rows) {
   if (page === undefined && !required) return null;
   check(object(page) && typeof page.completed === 'boolean');
@@ -192,6 +227,7 @@ export async function readResearchPage(file) {
     check(data.rows.every(row => !Object.hasOwn(row, 'next_ex_date_timestamp')), 'A next dividend cannot have an ex-date timestamp.');
     rows.forEach(row => validateDividendStatisticsRow(row, symbol));
   }
+  if (operation === 'read.revenue-breakdown') rows.forEach(row => validateRevenueBreakdownRow(row, symbol));
   if (operation === 'read.economic-calendar') check(rows.every(row =>
     row.star >= 0 && row.star <= 5 && row.timestamp >= 0 && row.timestamp <= 8.64e12 &&
     (typeof row.item_type === 'string' || Number.isSafeInteger(row.item_type) && row.item_type >= 0)));
