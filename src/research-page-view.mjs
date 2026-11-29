@@ -38,7 +38,19 @@ function rowList(parent, rows, node) {
         for (const [key, value] of Object.entries(row)) {
           if (Array.isArray(value)) {
             const group = node('section'); group.append(node('h5', label(key)));
-            rowList(group, value, node); item.append(group);
+            if (value.every(item => item !== null && typeof item === 'object' && !Array.isArray(item))) rowList(group, value, node);
+            else {
+              const list = node('ul');
+              for (const item of value) list.append(node('li', show(item)));
+              group.append(list);
+            }
+            item.append(group);
+          } else if (value !== null && typeof value === 'object') {
+            const group = node('section'), facts = node('dl'); facts.className = 'facts';
+            group.append(node('h5', label(key)), facts);
+            for (const [childKey, childValue] of Object.entries(value))
+              facts.append(node('dt', label(childKey)), node('dd', show(childValue)));
+            item.append(group);
           } else facts.append(node('dt', label(key)), node('dd', show(value)));
         }
       });

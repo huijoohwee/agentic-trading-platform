@@ -76,7 +76,7 @@ export async function verifyRouteViews(page) {
   }
   await family.getByRole('button', { name: 'Next', exact: true }).click();
   await family.getByRole('button', { name: 'Next', exact: true }).click();
-  await family.getByText('25–32 of 32', { exact: true }).waitFor();
+  await family.getByText('25–' + providerCoverage.length + ' of ' + providerCoverage.length, { exact: true }).waitFor();
   await family.getByRole('button', { name: 'Search families' }).click();
   const familySearch = family.getByRole('searchbox', { name: 'Feature family', exact: true });
   await familySearch.fill('Stock buybacks');
@@ -97,6 +97,18 @@ export async function verifyRouteViews(page) {
   assert.deepEqual(await dividends.locator('code').allTextContents(), ['read.dividend-statistics']);
   await dividends.click();
   assert.deepEqual(await family.getByRole('region', { name: 'Selected family evidence' }).locator('dd code').allTextContents(), ['read.dividend-statistics']);
+  for (const [name, operations] of [
+    ['Earnings card', ['read.earnings-card']],
+    ['Japan fiscal performance progress and revisions', ['read.jp-performance-progress', 'read.jp-performance-revised']],
+  ]) {
+    await familySearch.fill(name);
+    await family.getByText('1–1 of 1', { exact: true }).waitFor();
+    const row = family.getByRole('row').filter({ hasText: name }), reads = row.getByRole('cell').nth(3);
+    await reads.locator('code').first().waitFor();
+    assert.deepEqual(await reads.locator('code').allTextContents(), operations);
+    await reads.click();
+    assert.deepEqual(await family.getByRole('region', { name: 'Selected family evidence' }).locator('dd code').allTextContents(), operations);
+  }
   await familySearch.fill('ARK market research');
   await family.getByText('1–1 of 1', { exact: true }).waitFor();
   const arkRow = family.getByRole('row').filter({ hasText: 'ARK market research' });
@@ -158,6 +170,12 @@ export async function verifyRouteViews(page) {
   await routes.getByRole('searchbox', { name: 'Route or tool', exact: true }).fill('financials/revenue-breakdown');
   await routes.getByRole('cell', { name: 'GET /api/v1.0/quote/{symbol}/financials/revenue-breakdown', exact: true }).click();
   await routes.getByText('quote:read · Signed local market REST fixture').waitFor();
+  for (const slug of ['earnings-card', 'jp-performance-progress', 'jp-performance-revised']) {
+    const rest = 'GET /api/v1.0/quote/{symbol}/financials/' + slug;
+    await routes.getByRole('searchbox', { name: 'Route or tool', exact: true }).fill(slug);
+    await routes.getByRole('cell', { name: rest, exact: true }).click();
+    await routes.getByText('quote:read · Signed local market REST fixture').waitFor();
+  }
   for (const [slug, evidence] of [
     ['earnings-price-history', 'Signed local earnings-price-history MCP fixture'],
     ['earnings-price-move', 'Signed local earnings-price-move MCP fixture'],

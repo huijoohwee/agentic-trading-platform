@@ -164,6 +164,36 @@ test('running gateway signs current and historical market REST reads, replays th
     estimate(2025, 3, '2025/Q3', '12.3400', '13.4500', 8)],
     future_estimates: [estimate(2026, 1, '2026/Q1', '14.0000', '15.1250'),
       estimate(2026, 2, '2026/Q2', '16.0000', '17.2500', 21)] };
+  const earningsCardData = { fiscal_year: 2026, period: 'Q4', currency_code: 'HKD', publish_time: 1794790400000,
+    publish_type: 'AFTER_HOURS', scheme: 'https://example.com/earnings/2026-q4',
+    highlights_content: 'Revenue expanded while margins improved.\nGuidance remains unchanged.',
+    performance_insights: ['Revenue exceeded the company forecast.', 'Operating profit improved year over year.'],
+    indicators: [
+      { indicator_type: 'OPERATING_REVENUE', actual_value: '123.4500', actual_yoy: 12.345678901234567,
+        predict_value: '120.0000', predict_yoy: 10.25, last_year_actual_value: '109.8700',
+        surprise_diff: '3.4500', surprise_pct: 2.332673303408927, surprise_label: 'BEAT', is_only_predict: false },
+      { indicator_type: 'BASIC_EPS', actual_value: '5.1250', actual_yoy: -1.25, predict_value: '5.0000', predict_yoy: 0.125,
+        last_year_actual_value: '5.1905', surprise_diff: '0.1250', surprise_pct: 2.5, surprise_label: 'BEAT', is_only_predict: false },
+    ] };
+  const jpSymbol = 'JP.7203';
+  const jpProgressItem = (fyEnd, period, rate) => ({ fy_end: fyEnd, period_type: period,
+    actual_value: '1,200.00', progress_rate: rate, initial_company_forecast: '1,000.00',
+    latest_company_forecast: '1,150.00', analyst_consensus: '1,180.00' });
+  const jpProgressData = { currency_code: 'JPY',
+    overview: { fy_end: 202603, ordinary_profit: '1,234.50', performance_rate: 75.12345678901234,
+      announcement_date: '2026-05-12' },
+    current_progress_rate: { fy_end: 202603, sales_progress_rate: 80.125, op_progress_rate: 75.5,
+      rp_progress_rate: 76.25, np_progress_rate: 74.75 },
+    sales_items: [jpProgressItem(202603, 1, 80.125), jpProgressItem(202603, 2, 81.25)],
+    operating_profit_items: [jpProgressItem(202603, 1, 75.5)], ordinary_profit_items: [], net_profit_items: [] };
+  const jpRevisedData = { currency_code: 'JPY', items: [
+    { announcement_date: '2026-05-12', fy_end: 202603, data_type: 'COMPANY_FORECAST', sales_value: '1,200.00',
+      sales_revised_type: 'UP', op_value: '123.40', op_revised_type: 'UP',
+      rp_value: '120.00', rp_revised_type: 'NOT_REVISED', np_value: '80.00', np_revised_type: 'DOWN' },
+    { announcement_date: '2026-02-10', fy_end: 202603, data_type: 'COMPANY_ACTUAL', sales_value: '1,180.00',
+      sales_revised_type: 'FIRST', op_value: '120.00', op_revised_type: 'FIRST',
+      rp_value: '118.00', rp_revised_type: 'FIRST', np_value: '79.00', np_revised_type: 'FIRST' },
+  ] };
   const cases = [
     ['read.dividend-calendar', { market: 'US', date: '2026-06-03', page_size: 1, page_flag: 'a/1' }, 'GET',
       'dividend-calendar?market=US&date=2026-06-03&page_size=1&page_flag=a%2F1', null,
@@ -189,6 +219,12 @@ test('running gateway signs current and historical market REST reads, replays th
           { date: 20241231, period_text: '2024/FY', financial_type: 1 }] }],
     ['read.financial-estimates', { symbol, estimate_type: 'EPS_GAAP', period_type: 'QUARTERLY', hist_count: 2, fut_count: 2 }, 'GET',
       symbol + '/financials/estimate?estimate_type=EPS_GAAP&period_type=QUARTERLY&hist_count=2&fut_count=2', null, estimatesData],
+    ['read.earnings-card', { symbol, currency_code: 'HKD' }, 'GET',
+      symbol + '/financials/earnings-card?currency_code=HKD', null, earningsCardData],
+    ['read.jp-performance-progress', { symbol: jpSymbol }, 'GET',
+      jpSymbol + '/financials/jp-performance-progress', null, jpProgressData],
+    ['read.jp-performance-revised', { symbol: jpSymbol }, 'GET',
+      jpSymbol + '/financials/jp-performance-revised', null, jpRevisedData],
     ['read.earnings-price-history', { symbol }, 'GET',
       symbol + '/financials/earnings-price-history', null, earningsHistoryData],
     ['read.earnings-price-move', { symbol, count: 2, overview_count: 2 }, 'GET',
@@ -278,8 +314,19 @@ test('running gateway signs current and historical market REST reads, replays th
     if (new URL(url).hostname === '127.0.0.1') return network(url, options);
     const entry = cases.find(x => url === origin + 'api/v1.0/quote/' + x[3]);
     calls.push({ url, method: options.method, body: options.body && JSON.parse(options.body), token: options.headers.Authorization, redirect: options.redirect });
-    const wire = JSON.stringify({ ret_code: 0, data: entry?.[5], ...((entry?.[0].startsWith('read.rank-') || Object.hasOwn(arkTools, entry?.[0]) || ['read.dividend-calendar', 'read.economic-calendar'].includes(entry?.[0])) &&
+    let wire = JSON.stringify({ ret_code: 0, data: entry?.[5], ...((entry?.[0].startsWith('read.rank-') || Object.hasOwn(arkTools, entry?.[0]) || ['read.dividend-calendar', 'read.economic-calendar'].includes(entry?.[0])) &&
       { pagination: { total: 2, completed: false, page_flag: Object.hasOwn(arkTools, entry?.[0]) ? 'next/2' : 'next/2' } }), ...(entry?.[0] === 'read.capital-flow-history' && { pagination: { has_more: true } }), ...(entry?.[0] === history && { pagination: { has_more: true, next_page_token: token } }) }).replace(/"(764705696406055802[23]|-?9007199254740993\.1000)"/g, '$1');
+    if (entry?.[0] === 'read.earnings-card') wire = wire
+      .replace('"actual_yoy":12.345678901234567', '"actual_yoy":9007199254740993.1000')
+      .replace('"predict_yoy":10.25', '"predict_yoy":-1.2500e-03')
+      .replace('"surprise_pct":2.332673303408927', '"surprise_pct":2.875000000000000001');
+    if (entry?.[0] === 'read.jp-performance-progress') wire = wire
+      .replace('"performance_rate":75.12345678901234', '"performance_rate":75.123400000000000001')
+      .replace('"progress_rate":80.125', '"progress_rate":80.125000000000000001')
+      .replace('"sales_progress_rate":80.125', '"sales_progress_rate":80.125000000000000001')
+      .replace('"op_progress_rate":75.5', '"op_progress_rate":75.500000000000000001')
+      .replace('"rp_progress_rate":76.25', '"rp_progress_rate":76.250000000000000001')
+      .replace('"np_progress_rate":74.75', '"np_progress_rate":74.750000000000000001');
     return new Response(wire, { headers: { 'content-type': 'application/json' } });
   });
   const server = await runtimeCommand(['gateway', path, '0']); t.after(() => new Promise(resolve => server.close(resolve)));
@@ -434,4 +481,29 @@ test('running gateway signs current and historical market REST reads, replays th
   assert.equal(estimates[0].historical_estimates[0].actual_value, '9007199254740993.1000');
   assert.equal(estimates[0].historical_estimates[0].consensus_mean, '-2.5000e-03');
   assert.deepEqual(estimates[0].future_estimates.map(row => row.period_str), ['2026/Q1', '2026/Q2']);
+  const card = pages['read.earnings-card'][0];
+  assert.equal(card.symbol, symbol);
+  assert.equal(card.currency_code, 'HKD');
+  assert.equal(card.indicators[0].actual_value, '123.4500');
+  assert.equal(card.indicators[0].actual_yoy, '9007199254740993.1000');
+  assert.equal(card.indicators[0].predict_yoy, '-1.2500e-03');
+  assert.equal(card.indicators[0].surprise_pct, '2.875000000000000001');
+  assert.deepEqual(card.performance_insights, earningsCardData.performance_insights);
+  const progress = pages['read.jp-performance-progress'][0];
+  assert.equal(progress.symbol, jpSymbol);
+  assert.equal(progress.overview.ordinary_profit, '1,234.50');
+  assert.equal(progress.overview.performance_rate, '75.123400000000000001');
+  assert.equal(progress.current_progress_rate.sales_progress_rate, '80.125000000000000001');
+  assert.equal(progress.current_progress_rate.op_progress_rate, '75.500000000000000001');
+  assert.equal(progress.current_progress_rate.rp_progress_rate, '76.250000000000000001');
+  assert.equal(progress.current_progress_rate.np_progress_rate, '74.750000000000000001');
+  assert.equal(progress.sales_items[0].progress_rate, '80.125000000000000001');
+  assert.equal(progress.sales_items[0].actual_value, '1,200.00');
+  assert.deepEqual(progress.ordinary_profit_items, []);
+  const revised = pages['read.jp-performance-revised'];
+  assert.equal(revised.length, 2);
+  assert.equal(revised[0].symbol, jpSymbol);
+  assert.equal(revised[0].sales_value, '1,200.00');
+  assert.equal(revised[0].sales_revised_type, 'UP');
+  assert.equal(revised[1].data_type, 'COMPANY_ACTUAL');
 });

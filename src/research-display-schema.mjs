@@ -68,6 +68,26 @@ const estimateDisplayRow = {
   decimalText: ['actual_value', 'consensus_mean'],
   rowLimit: 20,
 };
+const earningsIndicatorDisplayRow = {
+  columns: ['indicator_type', 'actual_value', 'actual_yoy', 'predict_value', 'predict_yoy', 'last_year_actual_value',
+    'surprise_diff', 'surprise_pct', 'surprise_label', 'is_only_predict'],
+  text: ['indicator_type', 'actual_value', 'predict_value', 'last_year_actual_value', 'surprise_diff', 'surprise_label'],
+  decimalText: ['actual_yoy', 'predict_yoy', 'surprise_pct'], booleans: ['is_only_predict'], rowLimit: 4,
+};
+const jpOverviewDisplay = {
+  columns: ['fy_end', 'ordinary_profit', 'performance_rate', 'announcement_date'],
+  integers: ['fy_end'], text: ['ordinary_profit', 'announcement_date'], decimalText: ['performance_rate'],
+};
+const jpCurrentProgressDisplay = {
+  columns: ['fy_end', 'sales_progress_rate', 'op_progress_rate', 'rp_progress_rate', 'np_progress_rate'],
+  integers: ['fy_end'], decimalText: ['sales_progress_rate', 'op_progress_rate', 'rp_progress_rate', 'np_progress_rate'],
+};
+const jpProgressItemDisplay = {
+  columns: ['fy_end', 'period_type', 'actual_value', 'progress_rate', 'initial_company_forecast', 'latest_company_forecast',
+    'analyst_consensus'],
+  integers: ['fy_end', 'period_type'], decimalText: ['progress_rate'],
+  text: ['actual_value', 'initial_company_forecast', 'latest_company_forecast', 'analyst_consensus'], rowLimit: 100,
+};
 const marketColumns = {
   ...Object.fromEntries(Object.entries(arkTools).map(([operation, tool]) => [operation, arkColumns(tool)])),
   ...Object.fromEntries(Object.entries(researchRestTools).map(([operation, tool]) =>
@@ -133,6 +153,23 @@ const marketColumns = {
   'read.financial-estimates': { columns: ['symbol', 'period_type', 'currency', 'historical_estimates', 'future_estimates'],
     text: ['symbol', 'period_type', 'currency'], rowLimit: 1,
     nested: { historical_estimates: estimateDisplayRow, future_estimates: estimateDisplayRow } },
+  'read.earnings-card': { columns: ['symbol', 'fiscal_year', 'period', 'currency_code', 'publish_time', 'publish_type',
+      'scheme', 'highlights_content', 'performance_insights', 'indicators'], rowLimit: 1,
+    integers: ['fiscal_year', 'publish_time'],
+    text: ['symbol', 'period', 'currency_code', 'publish_type', 'scheme', 'highlights_content'],
+    textArrays: ['performance_insights'], textArrayLimits: { performance_insights: 100 },
+    nested: { indicators: earningsIndicatorDisplayRow } },
+  'read.jp-performance-progress': { columns: ['symbol', 'currency_code', 'overview', 'current_progress_rate', 'sales_items',
+      'operating_profit_items', 'ordinary_profit_items', 'net_profit_items'], rowLimit: 1,
+    text: ['symbol', 'currency_code'],
+    objects: { overview: jpOverviewDisplay, current_progress_rate: jpCurrentProgressDisplay },
+    nested: { sales_items: jpProgressItemDisplay, operating_profit_items: jpProgressItemDisplay,
+      ordinary_profit_items: jpProgressItemDisplay, net_profit_items: jpProgressItemDisplay } },
+  'read.jp-performance-revised': { columns: ['symbol', 'currency_code', 'announcement_date', 'fy_end', 'data_type',
+      'sales_value', 'sales_revised_type', 'op_value', 'op_revised_type', 'rp_value', 'rp_revised_type',
+      'np_value', 'np_revised_type'], rowLimit: 200, integers: ['fy_end'],
+    text: ['symbol', 'currency_code', 'announcement_date', 'data_type', 'sales_value', 'sales_revised_type',
+      'op_value', 'op_revised_type', 'rp_value', 'rp_revised_type', 'np_value', 'np_revised_type'] },
   'read.revenue-breakdown': { columns: ['symbol', 'period', 'currency_code', 'breakdown_list', 'screen_date_list'], rowLimit: 1,
     text: ['symbol', 'period', 'currency_code'],
     nested: {
