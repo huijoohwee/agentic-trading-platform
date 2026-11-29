@@ -55,7 +55,7 @@ export async function verifyRouteViews(page) {
     { id: 'families', count: providerCoverage.length, cell: 'Earnings calendar', record: /Card: Earnings calendar$/, evidence: 'Selected family evidence', link: 'api/quote/calendar/earnings-calendar.md' },
   ]) {
     const surface = page.locator('#coverage-' + grid.id);
-    await surface.getByText('1–12 of ' + grid.count, { exact: true }).waitFor();
+    await surface.getByText(grid.count + ' matching ' + grid.id, { exact: true }).waitFor();
     await surface.getByRole('cell', { name: grid.cell, exact: true }).first().waitFor();
     const choose = surface.getByLabel('View layout');
     await choose.selectOption('multiDimensional');
@@ -74,13 +74,10 @@ export async function verifyRouteViews(page) {
     assert.match(await details.textContent(), /SHA-256 [a-f0-9]{64}/);
     await choose.selectOption('table');
   }
-  await family.getByRole('button', { name: 'Next', exact: true }).click();
-  await family.getByRole('button', { name: 'Next', exact: true }).click();
-  await family.getByText('25–' + providerCoverage.length + ' of ' + providerCoverage.length, { exact: true }).waitFor();
   await family.getByRole('button', { name: 'Search families' }).click();
   const familySearch = family.getByRole('searchbox', { name: 'Feature family', exact: true });
   await familySearch.fill('Stock buybacks');
-  await family.getByText('1–1 of 1', { exact: true }).waitFor();
+  await family.getByText('1 matching family', { exact: true }).waitFor();
   const buybackRow = family.getByRole('row').filter({ hasText: 'Stock buybacks' });
   await buybackRow.waitFor();
   const buybacks = buybackRow.getByRole('cell').nth(3);
@@ -89,7 +86,7 @@ export async function verifyRouteViews(page) {
   await buybacks.click();
   assert.deepEqual(await family.getByRole('region', { name: 'Selected family evidence' }).locator('dd code').allTextContents(), ['read.stock-buybacks']);
   await familySearch.fill('Dividend statistics');
-  await family.getByText('1–1 of 1', { exact: true }).waitFor();
+  await family.getByText('1 matching family', { exact: true }).waitFor();
   const dividendRow = family.getByRole('row').filter({ hasText: 'Dividend statistics' });
   await dividendRow.waitFor();
   const dividends = dividendRow.getByRole('cell').nth(3);
@@ -103,7 +100,7 @@ export async function verifyRouteViews(page) {
     ['Owner plate', ['read.owner-plate']],
   ]) {
     await familySearch.fill(name);
-    await family.getByText('1–1 of 1', { exact: true }).waitFor();
+    await family.getByText('1 matching family', { exact: true }).waitFor();
     const row = family.getByRole('row').filter({ hasText: name }), reads = row.getByRole('cell').nth(3);
     await reads.locator('code').first().waitFor();
     assert.deepEqual(await reads.locator('code').allTextContents(), operations);
@@ -111,15 +108,14 @@ export async function verifyRouteViews(page) {
     assert.deepEqual(await family.getByRole('region', { name: 'Selected family evidence' }).locator('dd code').allTextContents(), operations);
   }
   await familySearch.fill('ARK market research');
-  await family.getByText('1–1 of 1', { exact: true }).waitFor();
+  await family.getByText('1 matching family', { exact: true }).waitFor();
   const arkRow = family.getByRole('row').filter({ hasText: 'ARK market research' });
   await arkRow.waitFor();
   const ark = arkRow.getByRole('cell').nth(3);
   await ark.locator('code').first().waitFor();
   assert.deepEqual(await ark.locator('code').allTextContents(), providerCoverage.find(entry => entry.id === 'ark-market-research').operations);
-  await routes.getByText('1–12 of 389', { exact: true }).waitFor();
-  await routes.getByRole('button', { name: 'Next', exact: true }).click();
-  await routes.getByText('13–24 of 389', { exact: true }).waitFor();
+  await routes.getByText('389 matching routes', { exact: true }).waitFor();
+  await routes.getByRole('table', { name: 'Routes table', exact: true }).locator('tbody tr').last().scrollIntoViewIfNeeded();
   await layout.selectOption('multiDimensional');
   const matrix = routes;
   for (const total of ['258', '107', '24', '389']) await matrix.getByRole('cell', { name: total, exact: true }).first().waitFor();
@@ -133,9 +129,7 @@ export async function verifyRouteViews(page) {
   assert.equal(markdown.trimEnd().split('\n').length, records.rows.length + 2);
   const board = routes.getByRole('region', { name: 'Routes by disposition', exact: true });
   await board.getByRole('heading', { name: /offline replay.*24/ }).waitFor();
-  const more = board.getByRole('button', { name: 'Show more candidate records' });
-  const before = await board.locator('[data-base-card]').count(); await more.click();
-  assert.equal(await board.locator('[data-base-card]').count(), before + 12);
+  assert.equal(await board.locator('[data-base-card]').count(), 389);
   await routes.getByRole('button', { name: 'Filter routes' }).click();
   await routes.getByLabel('Transport', { exact: true }).selectOption('Push');
   await routes.getByText('24 matching routes').waitFor();
@@ -157,7 +151,7 @@ export async function verifyRouteViews(page) {
   await routes.getByText('POST /api/v1.0/quote/stock-quote', { exact: true }).last().waitFor();
   const fields = page.locator('#coverage-fields'), routeDetail = routes.getByRole('region', { name: 'Selected route evidence' });
   await routeDetail.getByRole('link', { name: 'View fields for quote_stock_quote', exact: true }).click();
-  await fields.getByText('1–12 of 23', { exact: true }).waitFor();
+  await fields.getByText('23 matching fields', { exact: true }).waitFor();
   await fields.getByRole('cell', { name: 'code_list', exact: true }).click();
   const fieldDetail = fields.getByRole('region', { name: 'Selected field evidence' });
   await fieldDetail.getByText('Minimum items 1 · Maximum items 400', { exact: true }).waitFor();
@@ -201,7 +195,7 @@ export async function verifyRouteViews(page) {
   await routes.getByRole('searchbox', { name: 'Route or tool', exact: true }).fill('trading_order_place');
   await routes.getByRole('cell', { name: 'trading_order_place', exact: true }).waitFor();
 
-  // A document link can reach an off-page route even while the routes view excludes it.
+  // A document link can reach a route even while the routes view excludes it.
   const doc = '/api/quote/basic-data/search-hot-stocks', get = 'GET /api/v1.0/quote/search-hot-stocks';
   await reference.getByRole('button', { name: 'Search references' }).click();
   await reference.getByRole('searchbox').fill(doc);
@@ -223,7 +217,7 @@ export async function verifyRouteViews(page) {
   await fields.getByRole('table', { name: 'HTTP fields table', exact: true }).waitFor();
   assert.deepEqual(await fields.locator('tbody tr td:first-child code').allTextContents(), ['acc_id', 'orderId', 'req_id']);
   await forward.click();
-  await fields.getByText('1–3 of 3', { exact: true }).waitFor();
+  await fields.getByText('3 matching fields', { exact: true }).waitFor();
   await fields.getByRole('cell', { name: 'orderId', exact: true }).click();
   await fieldDetail.getByText(tool + ' · Path · string · Required', { exact: true }).waitFor();
   const fieldUrl = page.url();
@@ -236,7 +230,7 @@ export async function verifyRouteViews(page) {
     await bookmark.goto(page.url());
     const linkedFields = bookmark.locator('#coverage-fields');
     await linkedFields.scrollIntoViewIfNeeded();
-    await linkedFields.getByText('1–3 of 3', { exact: true }).waitFor();
+    await linkedFields.getByText('3 matching fields', { exact: true }).waitFor();
     assert.deepEqual(await linkedFields.locator('tbody tr td:first-child code').allTextContents(), ['acc_id', 'orderId', 'req_id']);
     const oldFieldUrl = new URL('./', fieldUrl);
     oldFieldUrl.hash = new URL(fieldUrl).hash;
@@ -248,13 +242,18 @@ export async function verifyRouteViews(page) {
     await restored.getByRole('cell', { name: '3', exact: true }).first().waitFor();
     await restored.getByLabel('Tool', { exact: true }).selectOption('All');
     await restored.getByRole('cell', { name: '1568', exact: true }).first().waitFor();
+    await restored.getByRole('combobox', { name: 'View layout' }).selectOption('table');
+    const fieldRows = restored.locator('tbody tr');
+    await fieldRows.last().scrollIntoViewIfNeeded();
+    assert.equal(await fieldRows.count(), 1568);
     await restored.getByRole('combobox', { name: 'View layout' }).selectOption('kanban');
-    await restored.getByText('1–48 of 1568', { exact: true }).waitFor();
-    await restored.getByRole('button', { name: 'Next', exact: true }).click();
-    await restored.getByText('49–96 of 1568', { exact: true }).waitFor();
+    await restored.getByText('1568 matching fields', { exact: true }).waitFor();
+    const fieldCards = restored.locator('[data-base-card]');
+    await fieldCards.last().scrollIntoViewIfNeeded();
+    assert.equal(await fieldCards.count(), 1568);
   } finally { await bookmark.close(); }
   const report = page.locator('#coverage-market-queries');
-  await report.getByText('1–12 of 238', { exact: true }).waitFor();
+  await report.getByText('238 matching queries', { exact: true }).waitFor();
   const reportLayout = report.getByLabel('View layout');
   await reportLayout.selectOption('multiDimensional');
   for (const value of ['238', '186', '52']) await report.getByRole('cell', { name: value, exact: true }).first().waitFor();
