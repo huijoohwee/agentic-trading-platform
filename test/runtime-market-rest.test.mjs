@@ -135,6 +135,16 @@ test('running gateway signs current and historical market REST reads, replays th
       'dividend-calendar?market=US&date=2026-06-03&page_size=1&page_flag=a%2F1', null,
       { items: [{ code: 'US.AAPL', name: 'Example', statement: 'USD 0.1000', ex_date: '2026-06-03',
         record_date: '', dividend_payable_date: '2026-07-01' }] }],
+    ['read.dividend-statistics', { symbol, annual_count: 2 }, 'GET',
+      symbol + '/corporate-actions/dividend-statistics?annual_count=2', null,
+      { dividend_count: 42, dividend_yield_ttm: 1.2345678901234567, payout_ratio_lfy: '25.5000', distribution_frequency: 4,
+        recent_dividend: { statement: 'USD 0.2500 per share', ex_date: '2026-11-10', payable_date: '2026-11-20',
+          pub_date: '2026-10-30', ex_date_timestamp: 1794806400 },
+        next_dividend: { statement: 'USD 0.2750 per share', ex_date: '2027-02-10', payable_date: '2027-02-20', pub_date: '2027-01-30' },
+        annual_dividends: [
+          { year: '2026', annual_dividend_per_share: '9007199254740993.1000', annual_dividend_yield: '2e-05', currency: 'USD' },
+          { year: '2025', annual_dividend_per_share: '1.1250', annual_dividend_yield: '2.2500', currency: 'USD' },
+        ] }],
     ['read.economic-calendar', { begin_date: '2026-06-03', star: 3, page_size: 1 }, 'GET',
       'economic-calendar/list?begin_date=2026-06-03&star=3&page_size=1', null,
       { items: [{ article_id: '1000200030004000', item_type: 'ECONOMIC_DATA', title: 'Release', timestamp: Math.floor(time / 1000),
@@ -332,4 +342,12 @@ test('running gateway signs current and historical market REST reads, replays th
   assert.deepEqual(pages['read.depth'].map(row => row.exchange), ['A', 'B']); assert.equal(pages['read.depth'][0].bids[0].volume, '12.80');
   assert.deepEqual(pages['read.tape'].map(row => row.sequence), ['7647056964060558023', '7647056964060558022']);
   assert.equal(pages['read.candles'][0].close, '345.000'); assert.equal(pages['read.candles'][0].ktype, 26);
+  const dividend = pages['read.dividend-statistics'][0];
+  assert.equal(dividend.dividend_count, 42);
+  assert.equal(dividend.dividend_yield_ttm, '1.2345678901234567');
+  assert.equal(dividend.payout_ratio_lfy, '25.5000');
+  assert.equal(dividend.recent_ex_date_timestamp, 1794806400);
+  assert.equal(dividend.next_statement, 'USD 0.2750 per share');
+  assert.deepEqual(dividend.annual_dividends.map(row => [row.year, row.annual_dividend_per_share, row.annual_dividend_yield]),
+    [['2026', '9007199254740993.1000', '2e-05'], ['2025', '1.1250', '2.2500']]);
 });

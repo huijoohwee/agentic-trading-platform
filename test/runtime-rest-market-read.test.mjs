@@ -1,7 +1,7 @@
 import test from 'node:test';
 import { compareResearchTransports } from './research-mcp-fixture.mjs';
 import { companyResearchOperations, researchMapping } from '../runtime/moomoo-research.mjs';
-import { marketRestMapping, marketRestSpecs } from '../runtime/moomoo-market-rest.mjs';
+import { marketRestMapping, marketRestSpecs, requiresMarketRest } from '../runtime/moomoo-market-rest.mjs';
 import { marketRestRoutes, describeMoomooResearch, buildMoomooMarketRequest } from 'agentic-gateway/connectors/moomoo-market-rest';
 import { researchRestTools } from '../src/moomoo-research-tools.mjs';
 import assert from 'node:assert/strict';
@@ -15,6 +15,7 @@ import { runtimeCommand } from '../scripts/runtime.mjs';
 import { createGateway } from '../runtime/gateway.mjs';
 import { createGatewayMcp } from '../runtime/gateway-mcp.mjs';
 import { createRestMarketReadAdapter } from '../runtime/rest-market-read.mjs';
+import { createMcpMarketReadAdapter } from '../runtime/mcp-market-read.mjs';
 import { createMarketReadBoundary } from '../runtime/market-ingestion.mjs';
 import { createProviderRegistry, validateProviderDefinition } from '../runtime/provider-mapping.mjs';
 
@@ -308,6 +309,58 @@ test('stock buybacks bind symbol and opaque cursor, preserve HK and A-share fiel
     await assert.rejects(researchRead(t, 'read.stock-buybacks', bad, {}, zeroCalls), /INVALID_PARAMETER/);
   await assert.rejects(researchRead(t, 'read.stock-buybacks', { ...inputs, next_key: 'changed' },
     { ret_code: 0, data, pagination: { has_more: true, next_key: 'next/+2' } }, zeroCalls, inputs), /SCOPE_DENIED/);
+});
+
+test('dividend statistics are REST-only and preserve summary decimals, dividend events and newest-first annual rows', async t => {
+  const operation = 'read.dividend-statistics', spec = marketRestSpecs[operation], inputs = { symbol: 'HK.00700' };
+  assert.equal(requiresMarketRest(operation, spec.tool), true);
+  assert.equal(Object.hasOwn(researchMapping.operations, operation), false);
+  const mcpMapping = { ...marketRestMapping, protocol: '2025-11-25' };
+  const mcpProvider = { ...definition, mapping: mcpMapping, mapping_digest: sha(mcpMapping),
+    transport: { kind: 'MCP', origin: 'https://webapi.moomoo.com/mcp', protocol: mcpMapping.protocol } };
+  assert.throws(() => createMcpMarketReadAdapter({ provider: mcpProvider, token: 'fixture-token-000000', mapping: mcpMapping,
+    attestation, scope, candidate, now }), /INVALID_MAPPING/);
+  const data = { dividend_count: 42, dividend_yield_ttm: 1.2345678901234567, payout_ratio_lfy: '25.5000', distribution_frequency: 4,
+    recent_dividend: { statement: 'USD 0.2500 per share', ex_date: '2026-11-10', payable_date: '2026-11-20',
+      pub_date: '2026-10-30', ex_date_timestamp: 1794806400 },
+    next_dividend: { statement: 'USD 0.2750 per share', ex_date: '2027-02-10', payable_date: '2027-02-20', pub_date: '2027-01-30' },
+    annual_dividends: [
+      { year: '2026', annual_dividend_per_share: '9007199254740993.1000', annual_dividend_yield: '2e-05', currency: 'USD' },
+      { year: '2025', annual_dividend_per_share: '1.1250', annual_dividend_yield: '2.2500', currency: 'USD' },
+    ] };
+  const result = await researchRead(t, operation, inputs, { ret_code: 0, data }, calls =>
+    assert.deepEqual(calls.map(call => call.url), ['https://webapi.moomoo.com/api/v1.0/quote/HK.00700/corporate-actions/dividend-statistics']));
+  assert.equal(result.rows.length, 1);
+  assert.equal(result.rows[0].symbol, inputs.symbol);
+  assert.equal(result.rows[0].dividend_count, 42);
+  assert.equal(result.rows[0].dividend_yield_ttm, String(data.dividend_yield_ttm));
+  assert.equal(result.rows[0].payout_ratio_lfy, '25.5000');
+  assert.equal(result.rows[0].distribution_frequency, 4);
+  assert.equal(result.rows[0].recent_statement, data.recent_dividend.statement);
+  assert.equal(result.rows[0].recent_ex_date, '2026-11-10');
+  assert.equal(result.rows[0].recent_ex_date_timestamp, 1794806400);
+  assert.equal(result.rows[0].next_statement, data.next_dividend.statement);
+  assert.equal(result.rows[0].next_ex_date, '2027-02-10');
+  assert.deepEqual(result.rows[0].annual_dividends, data.annual_dividends);
+  assert.deepEqual(result.decimals, [{}]);
+  assert.equal(result.pagination, undefined);
+  const counted = await researchRead(t, operation, { ...inputs, annual_count: 2 }, { ret_code: 0, data }, calls =>
+    assert.equal(new URL(calls[0].url).searchParams.get('annual_count'), '2'));
+  assert.equal(counted.rows[0].annual_dividends.length, 2);
+  const empty = await researchRead(t, operation, inputs, { ret_code: 0, data: { ...data, next_dividend: {}, annual_dividends: [] } });
+  assert.equal(Object.hasOwn(empty.rows[0], 'next_statement'), false);
+  assert.deepEqual(empty.rows[0].annual_dividends, []);
+  for (const [code, reason] of [[-3, 'INVALID_PARAMETER'], [-7, 'INVALID_SYMBOL'], [-8, 'UNSUPPORTED'],
+    [-9, 'PERMISSION_DENIED|SCOPE_DENIED'], [-10, 'NO_DATA'], [-11, 'RATE_LIMITED'], [-2, 'PROVIDER_ERROR']])
+    await assert.rejects(researchRead(t, operation, inputs, { ret_code: code }), new RegExp(reason));
+  const zeroCalls = calls => assert.equal(calls.length, 0);
+  for (const bad of [{ symbol: 'hk.00700' }, { ...inputs, annual_count: 0 }, { ...inputs, annual_count: 31 },
+    { ...inputs, annual_count: 1.5 }, { ...inputs, annual_count: '2' }, { ...inputs, account: 'private' }])
+    await assert.rejects(researchRead(t, operation, bad, {}, zeroCalls), /INVALID_PARAMETER/);
+  await assert.rejects(researchRead(t, operation, { ...inputs, annual_count: 2 }, { ret_code: 0, data }, zeroCalls, inputs), /SCOPE_DENIED/);
+  await assert.rejects(researchRead(t, operation, inputs, { ret_code: 0, data, pagination: { has_more: true } }), /INCOMPLETE_PAGE/);
+  await assert.rejects(researchRead(t, operation, inputs, { ret_code: 0, data: { ...data,
+    annual_dividends: [...data.annual_dividends].reverse() } }), /INVALID_PAGE/);
 });
 
 test('rank reads return the provider cursor, refuse a repeated cursor and preserve an empty final page', async t => {
