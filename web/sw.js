@@ -26,6 +26,7 @@ self.addEventListener('install', event => {
       if (actual !== expected) throw new Error('Offline integrity failure: ' + path);
       await cache.put(url(path), response);
     }
+    await self.skipWaiting();
   })());
 });
 
@@ -46,6 +47,10 @@ self.addEventListener('fetch', event => {
   const name = path === '' ? 'index.html' : path;
   if (!paths.has(name)) return;
   event.respondWith((async () => {
+    if (event.request.mode === 'navigate') {
+      const response = await fetch(event.request, { cache: 'no-store', redirect: 'error' }).catch(() => null);
+      if (response?.ok) return response;
+    }
     const response = await (await caches.open(cacheName)).match(url(name));
     return response || new Response('Cached asset missing. Reconnect and repair the offline shell.', { status: 503 });
   })());
