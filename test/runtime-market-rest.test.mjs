@@ -130,6 +130,32 @@ test('running gateway signs current and historical market REST reads, replays th
   const distribution = Object.fromEntries(['in', 'out'].flatMap(side =>
     ['super', 'big', 'mid', 'small'].map(size => ['capital_' + side + '_' + size, '9007199254740993.1000'])));
   const flowTime = time - 1000;
+  const historySchedule = { financial_type: 4, is_current: false, pub_trading_day: 1773763200000,
+    pub_trading_day_str: '2026-03-18', pub_time: 1773838800, pub_time_str: '2026-03-18 21:00:00', pub_type: 2,
+    predict_vola_ratio_newest: '3.3470', predict_vola_ratio_highest: '4.6640', predict_vola_val_newest: '18.4635',
+    predict_vola_val_highest: '25.7935', option_iv_crush: '2e-05', option_strike_date_iv_crush: '24.6610',
+    trading_day: 1773849600000, trading_day_str: '2026-03-19', open_price: '9007199254740993.1000',
+    close_price: '507.7000', highest_price: '524.2000', lowest_price: '506.7000', last_close_price: '545.2000',
+    volume: 59432769 };
+  const earningsHistoryGroup = (year, current = false) => Array.from({ length: 30 }, (_, index) => ({
+    ...historySchedule, fiscal_year: year, period_text: year + '/Q4', is_current: current,
+    schedule_delta: index - 15, schedule_close_price: (500 + index / 10).toFixed(4),
+    ...(year === 2024 && { pub_trading_day: 1700000000000, pub_trading_day_str: '2023-11-14',
+      pub_time: 1700003600, pub_time_str: '2023-11-14 21:00:00', trading_day: 1700086400000,
+      trading_day_str: '2023-11-15' }) }));
+  const earningsHistoryData = { records: [...earningsHistoryGroup(2025, true), ...earningsHistoryGroup(2024)] };
+  const earningsMoveGroup = year => {
+    const publication = Date.UTC(year, 0, 22) / 1000;
+    return [-1, 0, 1].map(offset => ({ fiscal_year: year, financial_type: 1, period_text: year + '/Q1',
+      pub_trading_day: publication, pub_trading_day_str: new Date(publication * 1000).toISOString().slice(0, 10),
+      pub_type: 1, price_info_index: 1, day_offset: offset, trading_day: publication + offset * 86400,
+      trading_day_str: new Date((publication + offset * 86400) * 1000).toISOString().slice(0, 10),
+      open_price: '248.238789331', close_price: '9007199254740993.1000', highest_price: '251.093485501',
+      lowest_price: '244.725317122', last_close_price: '246.242498303', option_iv: '31.0950', option_hv: '15.5880',
+      volume: 54641725, volume_precision: 0 }));
+  };
+  const earningsMoveData = { records: [...earningsMoveGroup(2026), ...earningsMoveGroup(2025)],
+    overview_recent_period_count: 2, overview_avg_earnings_day_change_pct: '-2.5000e-03' };
   const cases = [
     ['read.dividend-calendar', { market: 'US', date: '2026-06-03', page_size: 1, page_flag: 'a/1' }, 'GET',
       'dividend-calendar?market=US&date=2026-06-03&page_size=1&page_flag=a%2F1', null,
@@ -153,6 +179,10 @@ test('running gateway signs current and historical market REST reads, replays th
           { type: 4, item_list: [{ name: 'Region A', main_oper_income: '123456789.0000', ratio: '37.5000' }] }],
         screen_date_list: [{ date: 20251231, period_text: '2025/FY', financial_type: 1 },
           { date: 20241231, period_text: '2024/FY', financial_type: 1 }] }],
+    ['read.earnings-price-history', { symbol }, 'GET',
+      symbol + '/financials/earnings-price-history', null, earningsHistoryData],
+    ['read.earnings-price-move', { symbol, count: 2, overview_count: 2 }, 'GET',
+      symbol + '/financials/earnings-price-move?count=2&overview_count=2', null, earningsMoveData],
     ['read.economic-calendar', { begin_date: '2026-06-03', star: 3, page_size: 1 }, 'GET',
       'economic-calendar/list?begin_date=2026-06-03&star=3&page_size=1', null,
       { items: [{ article_id: '1000200030004000', item_type: 'ECONOMIC_DATA', title: 'Release', timestamp: Math.floor(time / 1000),
@@ -326,6 +356,24 @@ test('running gateway signs current and historical market REST reads, replays th
         assert.deepEqual(display.summary, attested.summary, op + ' summary must come from the signed page');
       }
       assert.deepEqual(display.pagination, descriptor.pagination ? { completed: false, cursor: 'next/2', total: 2 } : null);
+    }
+    if (op === 'read.earnings-price-history') {
+      assert.equal(display.rows.length, 60);
+      assert.equal(display.rows.filter(row => row.is_current).length, 30);
+      for (const start of [0, 30]) assert.deepEqual(display.rows.slice(start, start + 30).map(row => row.schedule_delta),
+        Array.from({ length: 30 }, (_, index) => index - 15));
+      assert.equal(display.rows[0].open_price, '9007199254740993.1000');
+      assert.equal(display.rows[0].option_iv_crush, '2e-05');
+      assert.equal(display.pagination, null);
+    }
+    if (op === 'read.earnings-price-move') {
+      assert.equal(display.rows.length, 6);
+      assert.deepEqual(display.rows.map(row => row.price_info_index), [1, 1, 1, 1, 1, 1]);
+      assert.deepEqual(display.rows.map(row => row.day_offset), [-1, 0, 1, -1, 0, 1]);
+      assert.equal(display.rows[0].close_price, '9007199254740993.1000');
+      assert.deepEqual(display.summary, { overview_recent_period_count: 2,
+        overview_avg_earnings_day_change_pct: '-2.5000e-03' });
+      assert.equal(display.pagination, null);
     }
     if (op === 'read.capital-flow-history') {
       assert.deepEqual(display.pagination, { completed: false, cursor: String(flowTime), total: null, nextTime: flowTime });

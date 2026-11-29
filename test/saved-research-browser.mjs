@@ -175,6 +175,54 @@ export async function verifySavedResearch(page, calendar) {
   await view.getByText(revenue.breakdown_list[0].item_list[0].ratio, { exact: true }).waitFor();
   await view.getByText('Row 1 · 2025/FY', { exact: true }).click();
   await view.getByText('20251231', { exact: true }).waitFor();
+  const historyBase = { symbol: 'HK.00700', financial_type: 4, is_current: false, pub_trading_day: 1773763200000,
+    pub_trading_day_str: '2026-03-18', pub_time: 1773838800, pub_time_str: '2026-03-18 21:00:00', pub_type: 2,
+    predict_vola_ratio_newest: '3.3470', predict_vola_ratio_highest: '4.6640', predict_vola_val_newest: '18.4635',
+    predict_vola_val_highest: '25.7935', option_iv_crush: '2e-05', option_strike_date_iv_crush: '24.6610',
+    trading_day: 1773849600000, trading_day_str: '2026-03-19', open_price: '9007199254740993.1000',
+    close_price: '507.7000', highest_price: '524.2000', lowest_price: '506.7000', last_close_price: '545.2000',
+    volume: 59432769 };
+  const historyGroup = (year, current = false) => Array.from({ length: 30 }, (_, index) => ({ ...historyBase,
+    fiscal_year: year, period_text: year + '/Q4', is_current: current, schedule_delta: index - 15,
+    schedule_close_price: (500 + index / 10).toFixed(4),
+    ...(year === 2024 && { pub_trading_day: 1700000000000, pub_trading_day_str: '2023-11-14',
+      pub_time: 1700003600, pub_time_str: '2023-11-14 21:00:00', trading_day: 1700086400000,
+      trading_day_str: '2023-11-15' }) }));
+  const historyRows = [...historyGroup(2025, true), ...historyGroup(2024)];
+  await select({ status: 'OK', ledger_revision: 2,
+    provenance: { source: 'PROVIDER', provider: 'earnings-history-fixture', operation: 'read.earnings-price-history' },
+    data: { at: 1800000000000, source: 'AUTHENTICATED_ADAPTER', rows: historyRows, decimals: historyRows.map(() => ({})) } });
+  await view.getByText('Local file · read.earnings-price-history · origin unverified', { exact: true }).waitFor();
+  await view.getByText('Rows 1–10 of 60', { exact: true }).waitFor();
+  await view.getByRole('button', { name: 'Next rows' }).click();
+  await view.getByText('Rows 11–20 of 60', { exact: true }).waitFor();
+  await view.locator('summary').filter({ hasText: 'HK.00700 · 2025/Q4' }).first().click();
+  await view.getByText(historyBase.open_price, { exact: true }).waitFor();
+  await view.getByText(historyBase.option_iv_crush, { exact: true }).waitFor();
+  const moveGroup = year => {
+    const publication = Date.UTC(year, 0, 22) / 1000;
+    return [-1, 0, 1].map(offset => ({ symbol: 'HK.00700', fiscal_year: year, financial_type: 1,
+      period_text: year + '/Q1', pub_trading_day: publication,
+      pub_trading_day_str: new Date(publication * 1000).toISOString().slice(0, 10), pub_type: 1,
+      price_info_index: 1, day_offset: offset, trading_day: publication + offset * 86400,
+      trading_day_str: new Date((publication + offset * 86400) * 1000).toISOString().slice(0, 10),
+      open_price: '248.238789331', close_price: '9007199254740993.1000', highest_price: '251.093485501',
+      lowest_price: '244.725317122', last_close_price: '246.242498303', option_iv: '31.0950', option_hv: '15.5880',
+      volume: 54641725, volume_precision: 0 }));
+  };
+  const moveRows = [...moveGroup(2026), ...moveGroup(2025)];
+  await select({ status: 'OK', ledger_revision: 2,
+    provenance: { source: 'PROVIDER', provider: 'earnings-move-fixture', operation: 'read.earnings-price-move' },
+    data: { at: 1800000000000, source: 'AUTHENTICATED_ADAPTER', rows: moveRows, decimals: moveRows.map(() => ({})),
+      summary: { overview_recent_period_count: 2, overview_avg_earnings_day_change_pct: '-2.5000e-03' } } });
+  await view.getByText('Local file · read.earnings-price-move · origin unverified', { exact: true }).waitFor();
+  assert.equal(await view.getByText('Overview recent period count', { exact: true }).evaluate(dt => dt.nextElementSibling.textContent), '2');
+  await view.getByText('-2.5000e-03', { exact: true }).waitFor();
+  await view.getByText('Rows 1–6 of 6', { exact: true }).waitFor();
+  await view.locator('summary').filter({ hasText: 'HK.00700 · 2026/Q1' }).nth(1).click();
+  await view.getByText('9007199254740993.1000', { exact: true }).waitFor();
+  await view.getByText('31.0950', { exact: true }).waitFor();
+  await view.getByText('15.5880', { exact: true }).waitFor();
   const rows = Array.from({ length: 11 }, (_, i) => ({ symbol: 'HK.' + i, name: 'Example ' + i,
     factors: [{ factor: 'market_cap', raw: '9007199254740993', value: '9007199254740.993' }] }));
   const result = { status: 'OK', ledger_revision: 2, provenance: { source: 'PROVIDER', provider: 'screen-fixture', operation: 'read.stock-screen' },

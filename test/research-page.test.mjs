@@ -285,6 +285,92 @@ test('saved revenue breakdown preserves nested exact decimals, fiscal selectors 
   await assert.rejects(readResearchPage(gateway(operation, [row, row], [{}, {}])), /invalid research result/i);
 });
 
+test('saved earnings history restores exact schedule values and rejects malformed periods', async () => {
+  const operation = 'read.earnings-price-history', symbol = 'HK.00700';
+  assert.equal(researchDisplaySchema[operation].rowLimit, 5000);
+  const base = { symbol, financial_type: 4, is_current: false, pub_trading_day: 1773763200000,
+    pub_trading_day_str: '2026-03-18', pub_time: 1773838800, pub_time_str: '2026-03-18 21:00:00', pub_type: 2,
+    predict_vola_ratio_newest: '3.3470', predict_vola_ratio_highest: '4.6640', predict_vola_val_newest: '18.4635',
+    predict_vola_val_highest: '25.7935', option_iv_crush: '2e-05', option_strike_date_iv_crush: '24.6610',
+    trading_day: 1773849600000, trading_day_str: '2026-03-19', open_price: '9007199254740993.1000',
+    close_price: '507.7000', highest_price: '524.2000', lowest_price: '506.7000', last_close_price: '545.2000',
+    volume: 59432769 };
+  const group = (year, current = false) => Array.from({ length: 30 }, (_, index) => ({ ...base,
+    fiscal_year: year, period_text: year + '/Q4', is_current: current, schedule_delta: index - 15,
+    schedule_close_price: (500 + index / 10).toFixed(4),
+    ...(year === 2024 && { pub_trading_day: 1700000000000, pub_trading_day_str: '2023-11-14',
+      pub_time: 1700003600, pub_time_str: '2023-11-14 21:00:00', trading_day: 1700086400000,
+      trading_day_str: '2023-11-15' }) }));
+  const rows = [...group(2025, true), ...group(2024)], decimals = rows.map(() => ({}));
+  const open = (changed = rows, precise, binding = symbol) => readResearchPage(gateway(operation, changed,
+    precise ?? changed.map(() => ({})), { market: binding === undefined ? {} : { symbol: binding } }));
+  const page = await open();
+  assert.equal(page.rows.length, 60);
+  assert.equal(page.rows.filter(row => row.is_current).length, 30);
+  assert.equal(page.rows[0].open_price, '9007199254740993.1000');
+  assert.equal(page.rows[0].option_iv_crush, '2e-05');
+  for (const start of [0, 30]) assert.deepEqual(page.rows.slice(start, start + 30).map(row => row.schedule_delta),
+    Array.from({ length: 30 }, (_, index) => index - 15));
+  assert.equal(page.pagination, null);
+  const replace = (index, change) => rows.map((row, i) => i === index ? { ...row, ...change } : row);
+  const currentTwice = rows.map((row, index) => index >= 30 ? { ...row, is_current: true } : row);
+  for (const invalid of [
+    rows.slice(1), replace(0, { symbol: 'US.AAPL' }), replace(0, { schedule_delta: -14 }),
+    [...rows, ...rows], currentTwice, replace(0, { fiscal_year: -1 }), replace(0, { financial_type: 9 }),
+    replace(0, { period_text: '' }), replace(0, { is_current: 1 }), replace(0, { pub_type: 3 }),
+    replace(0, { pub_trading_day: 8640000000000001 }), replace(0, { pub_time: 8640000000001 }),
+    replace(0, { trading_day: -1 }), replace(0, { volume: Number.MAX_SAFE_INTEGER + 1 }),
+    replace(0, { pub_trading_day_str: '2026-02-30' }), replace(0, { pub_time_str: '2026-03-18 25:00:00' }),
+    replace(0, { trading_day_str: '2026-3-19' }), replace(0, { open_price: 1.25 }),
+    replace(0, { option_iv_crush: '1e999' }),
+  ]) await assert.rejects(open(invalid), /invalid research result|earnings|precision/i);
+  await assert.rejects(open(rows, decimals, 'US.AAPL'), /earnings/i);
+});
+
+test('saved earnings movements preserve disclosure indexes, exact metrics and overview bounds', async () => {
+  const operation = 'read.earnings-price-move', symbol = 'HK.00700';
+  assert.equal(researchDisplaySchema[operation].rowLimit, 5000);
+  const group = year => {
+    const publication = Date.UTC(year, 0, 22) / 1000;
+    return [-1, 0, 1].map(offset => ({ symbol, fiscal_year: year, financial_type: 1, period_text: year + '/Q1',
+      pub_trading_day: publication, pub_trading_day_str: new Date(publication * 1000).toISOString().slice(0, 10),
+      pub_type: 1, price_info_index: 1, day_offset: offset, trading_day: publication + offset * 86400,
+      trading_day_str: new Date((publication + offset * 86400) * 1000).toISOString().slice(0, 10),
+      open_price: '248.238789331', close_price: '9007199254740993.1000', highest_price: '251.093485501',
+      lowest_price: '244.725317122', last_close_price: '246.242498303', option_iv: '31.0950', option_hv: '15.5880',
+      volume: 54641725, volume_precision: 0 }));
+  };
+  const rows = [...group(2026), ...group(2025)], decimals = rows.map(() => ({}));
+  const summary = { overview_recent_period_count: 2, overview_avg_earnings_day_change_pct: '-2.5000e-03' };
+  const open = (changed = rows, overview = summary, precise, binding = symbol) =>
+    readResearchPage(gateway(operation, changed, precise ?? changed.map(() => ({})),
+      { market: binding === undefined ? {} : { symbol: binding }, summary: overview }));
+  const page = await open();
+  assert.equal(page.rows.length, 6);
+  assert.deepEqual(page.rows.map(row => [row.price_info_index, row.day_offset]), [[1, -1], [1, 0], [1, 1], [1, -1], [1, 0], [1, 1]]);
+  assert.equal(page.rows[0].close_price, '9007199254740993.1000');
+  assert.deepEqual(page.summary, summary);
+  assert.equal(page.pagination, null);
+  const replace = (index, change) => rows.map((row, i) => i === index ? { ...row, ...change } : row);
+  for (const invalid of [
+    replace(1, { day_offset: -1 }), replace(1, { day_offset: 2 }), replace(0, { price_info_index: 0 }),
+    replace(2, { price_info_index: 2 }), [...rows, ...rows], replace(0, { symbol: 'US.AAPL' }),
+    replace(0, { fiscal_year: 10000 }), replace(0, { financial_type: 9 }), replace(0, { period_text: '' }),
+    replace(0, { pub_type: 3 }), replace(0, { pub_trading_day: 8640000000001 }), replace(0, { trading_day: -1 }),
+    replace(0, { price_info_index: 5000 }), replace(0, { day_offset: 1.5 }), replace(0, { volume: -1 }),
+    replace(0, { volume_precision: -1 }), replace(0, { pub_trading_day_str: '2026-02-30' }),
+    replace(0, { trading_day_str: '2026-1-21' }), replace(0, { option_iv: 31.095 }),
+  ]) await assert.rejects(open(invalid), /invalid research result|earnings/i);
+  for (const invalid of [
+    { ...summary, overview_recent_period_count: 3 }, { ...summary, overview_recent_period_count: 51 },
+    { ...summary, overview_recent_period_count: 1.5 }, { ...summary, overview_avg_earnings_day_change_pct: 'NaN' },
+    { ...summary, overview_avg_earnings_day_change_pct: 0.1 },
+  ]) await assert.rejects(open(rows, invalid), /invalid research result|earnings/i);
+  const manyPeriods = Array.from({ length: 51 }, (_, index) => group(2000 + index)).flat();
+  await assert.rejects(open(manyPeriods, { ...summary, overview_recent_period_count: 50 }), /Too many earnings/i);
+  await assert.rejects(open(rows, summary, decimals, 'US.AAPL'), /earnings/i);
+});
+
 test('saved candle history distinguishes backward timestamps from opaque tokens and rejects conflicting continuations', async () => {
   const token = '01'.repeat(24);
   const operation = 'read.candle-history';

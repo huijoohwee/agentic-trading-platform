@@ -25,6 +25,8 @@ export const marketRestSpecs = Object.fromEntries(Object.entries({
   'read.stock-splits': 'quote_corporate_actions_stock_splits',
   'read.stock-buybacks': 'quote_corporate_actions_buybacks',
   'read.revenue-breakdown': 'quote_financials_revenue_breakdown',
+  'read.earnings-price-history': 'quote_financials_earnings_price_history',
+  'read.earnings-price-move': 'quote_financials_earnings_price_move',
   ...Object.fromEntries(Object.entries(researchTools).filter(([operation]) => operation.startsWith('read.company-'))),
 }).map(([operation, tool]) => {
   const [method, path] = marketRestRoutes[tool].split(' ');
@@ -107,7 +109,11 @@ export function corporateMcpArguments(spec, inputs, allowed) {
 }
 
 const financialProfile = 'moomoo-financials-mcp/v1';
-const financialTools = Object.freeze({ 'read.revenue-breakdown': 'quote_financials_revenue_breakdown' });
+const financialTools = Object.freeze({
+  'read.revenue-breakdown': 'quote_financials_revenue_breakdown',
+  'read.earnings-price-history': 'quote_financials_earnings_price_history',
+  'read.earnings-price-move': 'quote_financials_earnings_price_move'
+});
 export const financialMcpSpecs = Object.fromEntries(Object.entries(financialTools).map(([op, tool]) => [op,
   { profile: financialProfile, tool, rows_path: [], pin_inputs: true, projection_digest: sha(describeMoomooFinancials(tool)) }]));
 export function isFinancialMcp(operation, spec) {
@@ -120,6 +126,24 @@ export function financialMcpArguments(spec, inputs, allowed) {
   const { grant, ...parameters } = inputs;
   requireThat(allowed.name === spec.tool && allowed.inputs_digest === sha(parameters), 'SCOPE_DENIED');
   return buildMoomooFinancialsArguments(spec.tool, parameters);
+}
+function financialDecimalNames(shape, names = new Set()) {
+  for (const name of shape.decimal_text ?? []) names.add(name);
+  for (const child of Object.values(shape.nested ?? {})) financialDecimalNames(child, names);
+  return names;
+}
+export function validateFinancialMcpSource(spec, source) {
+  const names = financialDecimalNames(describeMoomooFinancials(spec.tool));
+  const visit = value => {
+    if (value === null || typeof value !== 'object') return;
+    if (Array.isArray(value)) { value.forEach(visit); return; }
+    for (const [key, item] of Object.entries(value)) {
+      if (names.has(key) && typeof item === 'number')
+        requireThat(!Number.isInteger(item) || Number.isSafeInteger(item), 'INVALID_PAGE');
+      visit(item);
+    }
+  };
+  visit(source);
 }
 
 export const marketRestMapping = { protocol: '1.0', operations: { ...researchMapping.operations, ...marketRestSpecs } };
