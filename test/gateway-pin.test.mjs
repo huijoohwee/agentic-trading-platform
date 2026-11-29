@@ -14,9 +14,9 @@ const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 // Reviewed pin of the exact Gateway tree Trading consumes (E-57). npm seals the tarball with the lock
 // integrity; the file digests protect the installed manifest, connector and profile bytes against an
 // edited fixture, a forked revision or a local override. No network and no provider call here.
-const REVISION = '4d08902825767f3d715bdeb7f6b4a0b3f504c09e';
+const REVISION = '9175caacc189f8d72a42a5b7dded39c2724c556c';
 const DEP_URL = 'https://codeload.github.com/huijoohwee/agentic-gateway/tar.gz/' + REVISION;
-const LOCK_INTEGRITY = 'sha512-pEtd2l/0utpdVGt4aPE6x0m98SLMmGKOFNlH69flhT9wDwcZafGPcagQyQ56exQIwe6I/G2WHepBgOlk45Soew==';
+const LOCK_INTEGRITY = 'sha512-noQEwrX+gys53KcTb/RQq6PJOMz0zF4ePejFMNfGAXeVqAJUE2L66yWgZLy0j07pbgHKOAtNjrGDVwRPtQhp9g==';
 const INSTALLED_VERSION = '0.1.0';
 const INSTALLED_DIGESTS = {
   'transfer/record-export.mjs': '79e108308b536935f48277d956a25a76d0fa9c3fe0a90e2b63cb3645a121c5b8',
@@ -35,9 +35,9 @@ const INSTALLED_DIGESTS = {
   'connectors/moomoo-rank.mjs': 'df8ceb300faf0624332de33d2efeeaf06db0bb0f949fb145cc7bd8c127985375',
   'connectors/moomoo-calendar.mjs': '5b107f499457cc2cb308e8efa18783eb309a98cf5c4c9630b087d6bb3841858f',
   'connectors/moomoo-ipo.mjs': 'fb026793c3aff46d76784ec1f50bc992539babdb0af3b94662c1cd5c0bde29d6',
-  'connectors/moomoo-market-rest.mjs': '3f06ffc0fbc9cdb460f34a76b128170abc63b73cf1c8b117278530ee7ca74178',
+  'connectors/moomoo-market-rest.mjs': '2577d92f480d46b7ff67a773b7b338e7a22887006a39cfc78d448b38db881a88',
   'connectors/moomoo-analyst-consensus.mjs': 'cba686669993efd8320976e1fdf784939fc8397dbb1cb02740701efbdde02b06',
-  'connectors/moomoo-corporate-actions.mjs': '51d29ec3ce370c8f05c7070cce1b05440dbc649ff8d086d2d94fa2eb97cd25f9',
+  'connectors/moomoo-corporate-actions.mjs': 'ece429e27d338a997de40bbc37a3b161b1ec7ec36ef11cb7ff8fdabff96d56d0',
   'connectors/moomoo-ark.mjs': '30c78240788dec3cadf815eb78cb5160b1e457f41938c9f365e622f51d44d262',
   'connectors/moomoo-research.mjs': 'ccd6a6e2a498a3a7a1c1d51c81708c77eea9286d9dc1a8594a0fd316f3806b7f',
   'connectors/moomoo-stock-screen.mjs': '637730130ac76d63f7f39c54527716e663694c458cc21612a6590d6db4b3d1a1',

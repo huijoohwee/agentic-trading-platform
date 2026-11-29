@@ -76,7 +76,7 @@ export async function verifyRouteViews(page) {
   }
   await family.getByRole('button', { name: 'Next', exact: true }).click();
   await family.getByRole('button', { name: 'Next', exact: true }).click();
-  await family.getByText('25–31 of 31', { exact: true }).waitFor();
+  await family.getByText('25–32 of 32', { exact: true }).waitFor();
   await family.getByRole('button', { name: 'Search families' }).click();
   const familySearch = family.getByRole('searchbox', { name: 'Feature family', exact: true });
   await familySearch.fill('Stock buybacks');
@@ -88,6 +88,15 @@ export async function verifyRouteViews(page) {
   assert.deepEqual(await buybacks.locator('code').allTextContents(), ['read.stock-buybacks']);
   await buybacks.click();
   assert.deepEqual(await family.getByRole('region', { name: 'Selected family evidence' }).locator('dd code').allTextContents(), ['read.stock-buybacks']);
+  await familySearch.fill('Dividend statistics');
+  await family.getByText('1–1 of 1', { exact: true }).waitFor();
+  const dividendRow = family.getByRole('row').filter({ hasText: 'Dividend statistics' });
+  await dividendRow.waitFor();
+  const dividends = dividendRow.getByRole('cell').nth(3);
+  await dividends.locator('code').first().waitFor();
+  assert.deepEqual(await dividends.locator('code').allTextContents(), ['read.dividend-statistics']);
+  await dividends.click();
+  assert.deepEqual(await family.getByRole('region', { name: 'Selected family evidence' }).locator('dd code').allTextContents(), ['read.dividend-statistics']);
   await familySearch.fill('ARK market research');
   await family.getByText('1–1 of 1', { exact: true }).waitFor();
   const arkRow = family.getByRole('row').filter({ hasText: 'ARK market research' });

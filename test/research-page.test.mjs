@@ -114,6 +114,48 @@ test('saved analyst consensus preserves the rating scale, ratio and price text, 
   await assert.rejects(readResearchPage(gateway(operation, [{ ...row, strong_buy: 0.5 }], [{}])), /invalid research result/i);
 });
 
+test('saved dividend statistics preserve exact summary and annual decimals, optional next events and symbol binding', async () => {
+  const operation = 'read.dividend-statistics', schema = researchDisplaySchema[operation];
+  assert.equal(schema.rowLimit, 1);
+  assert.equal(schema.nested.annual_dividends.rowLimit, 30);
+  assert.deepEqual(schema.optional, ['next_statement', 'next_ex_date', 'next_payable_date', 'next_pub_date']);
+  const row = { symbol: 'HK.00700', dividend_count: 42, dividend_yield_ttm: '1.2345678901234567', payout_ratio_lfy: '25.5000',
+    distribution_frequency: 4, recent_statement: 'USD 0.2500 per share', recent_ex_date: '2026-11-10',
+    recent_payable_date: '2026-11-20', recent_pub_date: '2026-10-30', recent_ex_date_timestamp: 1794806400,
+    next_statement: 'USD 0.2750 per share', next_ex_date: '2027-02-10', next_payable_date: '2027-02-20', next_pub_date: '2027-01-30',
+    annual_dividends: [
+      { year: '2026', annual_dividend_per_share: '9007199254740993.1000', annual_dividend_yield: '2e-05', currency: 'USD' },
+      { year: '2025', annual_dividend_per_share: '1.1250', annual_dividend_yield: '2.2500', currency: 'USD' },
+    ] };
+  const page = await readResearchPage(gateway(operation, [row], [{}], { market: { symbol: row.symbol } }));
+  assert.deepEqual(page.rows, [row]);
+  assert.equal(page.symbol, row.symbol);
+  assert.equal(page.pagination, null);
+  assert.match(page.units, /newest-first annual/);
+  const { next_statement, next_ex_date, next_payable_date, next_pub_date, ...withoutNext } = row;
+  const noNext = await readResearchPage(gateway(operation, [withoutNext], [{}]));
+  assert.equal(Object.hasOwn(noNext.rows[0], 'next_statement'), false);
+  const annual = Array.from({ length: 31 }, (_, i) => ({ year: String(2026 - i), annual_dividend_per_share: '1.00',
+    annual_dividend_yield: '2.00', currency: 'USD' }));
+  for (const invalid of [
+    { ...row, symbol: 'US.AAPL' }, { ...row, dividend_count: -1 }, { ...row, distribution_frequency: 1.5 },
+    { ...row, recent_ex_date_timestamp: -1 }, { ...row, recent_ex_date_timestamp: 8.64e12 + 1 },
+    { ...row, dividend_yield_ttm: 1.25 }, { ...row, payout_ratio_lfy: '1e999' }, { ...row, payout_ratio_lfy: '9'.repeat(97) },
+    { ...row, recent_ex_date: '2026-02-30' }, { ...row, recent_payable_date: '2026-11-31' },
+    { ...row, next_pub_date: undefined }, { ...row, next_ex_date: '2027-02-30' },
+    { ...row, annual_dividends: annual }, { ...row, annual_dividends: row.annual_dividends.slice().reverse() },
+    { ...row, annual_dividends: [row.annual_dividends[0], row.annual_dividends[0]] },
+    { ...row, annual_dividends: [{ ...row.annual_dividends[0], year: '0000' }] },
+    { ...row, annual_dividends: [{ ...row.annual_dividends[0], annual_dividend_per_share: 1.25 }] },
+    { ...row, annual_dividends: [{ ...row.annual_dividends[0], annual_dividend_yield: '1e999' }] },
+    { ...row, annual_dividends: [{ ...row.annual_dividends[0], annual_dividend_per_share: '9'.repeat(97) }] },
+  ]) await assert.rejects(readResearchPage(gateway(operation, [invalid], [{}], { market: { symbol: row.symbol } })),
+    /invalid research result|dividend/i);
+  await assert.rejects(readResearchPage(gateway(operation, [{ ...row, next_ex_date_timestamp: 1794806400 }], [{}])),
+    /next dividend cannot have an ex-date timestamp/i);
+  await assert.rejects(readResearchPage(gateway(operation, [row, row], [{}, {}])), /invalid research result/i);
+});
+
 test('saved stock splits preserve exact par value and share decimals, reform type, date clocks and optional trading windows', async () => {
   const operation = 'read.stock-splits';
   const row = { symbol: 'HK.00700', reform_type: 'SPLIT', rate: '1->5', event_status: 'Plan Implementation',

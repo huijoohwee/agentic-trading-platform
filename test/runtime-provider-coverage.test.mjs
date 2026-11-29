@@ -41,7 +41,8 @@ test('mapped reads cover the MCP market family and reviewed REST projections', (
   assert.ok(summary.mapped_operations.includes('read.calendar'));
   assert.ok(summary.mapped_operations.includes('read.ticker'));
   assert.ok(summary.mapped_operations.includes('read.quote-stream'));
-  assert.deepEqual(summary.rest_only_mapped, ['calendar', 'influencer', 'macro', 'etf', 'event-contract', 'crypto-market', 'stock-connect', 'chip-cbbc']);
+  assert.ok(summary.mapped_operations.includes('read.dividend-statistics'));
+  assert.deepEqual(summary.rest_only_mapped, ['calendar', 'dividend-statistics', 'influencer', 'macro', 'etf', 'event-contract', 'crypto-market', 'stock-connect', 'chip-cbbc']);
   assert.ok(summary.excluded.includes('trading') && summary.excluded.includes('crypto-trading'));
   const calendar = providerCoverage.find(entry => entry.id === 'calendar');
   assert.equal(calendar.transport, 'REST');
@@ -138,7 +139,17 @@ test('pinned route inventory reconciles aliases, transport-specific evidence and
   assert.deepEqual([buybackFamily.status, buybackFamily.transport, [...buybackFamily.operations], [...buybackFamily.mcp]],
     ['mapped', 'MCP+REST', ['read.stock-buybacks'], ['quote_corporate_actions_buybacks']]);
   assert.equal(buybackFamily.sources[0].path, 'api/quote/corporate-actions/buybacks.md');
-  assert.equal(coverageSummary(providerCoverageForCatalog(catalog)).families, 31);
+  const dividendFamily = providerCoverage.find(entry => entry.id === 'dividend-statistics');
+  assert.deepEqual([dividendFamily.status, dividendFamily.transport, [...dividendFamily.operations], [...dividendFamily.mcp]],
+    ['mapped', 'REST', ['read.dividend-statistics'], []]);
+  assert.equal(dividendFamily.sources[0].path, 'api/quote/corporate-actions/quote-corporate-actions-dividend-statistics.md');
+  assert.equal(dividendFamily.sources[0].sha256, '78162ac884ef9ca1f0323205e1a79c66546eec641fc753652803534b257320e9');
+  const dividendRoute = on('REST').find(row => row.label === 'GET /api/v1.0/quote/{symbol}/corporate-actions/dividend-statistics');
+  assert.deepEqual([dividendRoute.status, dividendRoute.scope, dividendRoute.evidence],
+    ['mapped', 'quote:read', 'Signed local market REST fixture']);
+  assert.match(dividendRoute.units, /newest-first annual per-share amounts/);
+  assert.equal(on('MCP').find(row => row.label === 'quote_corporate_actions_dividend_statistics'), undefined);
+  assert.equal(coverageSummary(providerCoverageForCatalog(catalog)).families, 32);
   for (const [transport, label] of [['REST', 'GET /api/v1.0/quote/{symbol}/corporate-actions/buybacks'], ['MCP', 'quote_corporate_actions_buybacks']]) {
     const buybacks = on(transport).find(row => row.label === label);
     assert.equal(buybacks.status, 'mapped', transport);

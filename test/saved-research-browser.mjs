@@ -134,6 +134,30 @@ export async function verifySavedResearch(page, calendar) {
   await view.getByText('10000', { exact: true }).waitFor();
   await view.getByText(String(buybacks[1].pay_date), { exact: true }).waitFor();
   await view.getByText(buybacks[1].pay_date_str, { exact: true }).waitFor();
+  const dividend = { symbol: 'HK.00700', dividend_count: 42, dividend_yield_ttm: '1.2345678901234567', payout_ratio_lfy: '25.5000',
+    distribution_frequency: 4, recent_statement: 'USD 0.2500 per share', recent_ex_date: '2026-11-10',
+    recent_payable_date: '2026-11-20', recent_pub_date: '2026-10-30', recent_ex_date_timestamp: 1794806400,
+    next_statement: 'USD 0.2750 per share', next_ex_date: '2027-02-10', next_payable_date: '2027-02-20', next_pub_date: '2027-01-30',
+    annual_dividends: [
+      { year: '2026', annual_dividend_per_share: '9007199254740993.1000', annual_dividend_yield: '2e-05', currency: 'USD' },
+      { year: '2025', annual_dividend_per_share: '1.1250', annual_dividend_yield: '2.2500', currency: 'USD' },
+    ] };
+  const selectDividend = row => select({ status: 'OK', ledger_revision: 2,
+    provenance: { source: 'PROVIDER', provider: 'dividend-fixture', operation: 'read.dividend-statistics' },
+    data: { at: 1800000000000, source: 'AUTHENTICATED_ADAPTER', rows: [row], decimals: [{}] } });
+  await selectDividend(dividend);
+  await view.getByText('HK.00700', { exact: true }).click();
+  await view.getByText(dividend.dividend_yield_ttm, { exact: true }).waitFor();
+  await view.getByText(dividend.payout_ratio_lfy, { exact: true }).waitFor();
+  await view.getByText(dividend.next_statement, { exact: true }).waitFor();
+  await view.getByText(String(dividend.recent_ex_date_timestamp), { exact: true }).waitFor();
+  await view.getByText('Row 1', { exact: true }).click();
+  await view.getByText(dividend.annual_dividends[0].annual_dividend_per_share, { exact: true }).waitFor();
+  await view.getByText(dividend.annual_dividends[0].annual_dividend_yield, { exact: true }).waitFor();
+  const { next_statement, next_ex_date, next_payable_date, next_pub_date, ...withoutNext } = dividend;
+  await selectDividend(withoutNext);
+  await view.getByText('HK.00700', { exact: true }).click();
+  assert.equal(await view.getByText(next_statement, { exact: true }).count(), 0);
   const rows = Array.from({ length: 11 }, (_, i) => ({ symbol: 'HK.' + i, name: 'Example ' + i,
     factors: [{ factor: 'market_cap', raw: '9007199254740993', value: '9007199254740.993' }] }));
   const result = { status: 'OK', ledger_revision: 2, provenance: { source: 'PROVIDER', provider: 'screen-fixture', operation: 'read.stock-screen' },

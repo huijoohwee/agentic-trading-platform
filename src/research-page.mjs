@@ -75,6 +75,36 @@ function validateBuybackRow(row) {
       'Invalid buyback decimal.');
 }
 
+function dividendDate(value) {
+  check(typeof value === 'string' && /^\d{4}-\d\d-\d\d$/.test(value));
+  const millis = Date.parse(value + 'T00:00:00Z');
+  check(Number.isFinite(millis) && new Date(millis).toISOString().slice(0, 10) === value, 'Invalid dividend market date.');
+}
+function validateDividendStatisticsRow(row, symbol) {
+  check(row.symbol === (symbol ?? row.symbol), 'A saved dividend row has the wrong symbol.');
+  for (const key of ['dividend_count', 'distribution_frequency'])
+    check(Number.isSafeInteger(row[key]) && row[key] >= 0, 'Invalid dividend count.');
+  check(Number.isSafeInteger(row.recent_ex_date_timestamp) && row.recent_ex_date_timestamp >= 0 &&
+    row.recent_ex_date_timestamp <= 8.64e12, 'Invalid dividend ex-date timestamp.');
+  for (const key of ['dividend_yield_ttm', 'payout_ratio_lfy'])
+    check(typeof row[key] === 'string' && row[key].length <= 96 && decimal.test(row[key]) && Number.isFinite(Number(row[key])),
+      'Invalid dividend decimal.');
+  for (const key of ['recent_ex_date', 'recent_payable_date', 'recent_pub_date']) dividendDate(row[key]);
+  const next = ['next_statement', 'next_ex_date', 'next_payable_date', 'next_pub_date'];
+  const present = next.filter(key => Object.hasOwn(row, key));
+  check(present.length === 0 || present.length === next.length, 'A saved next dividend is incomplete.');
+  if (present.length) for (const key of ['next_ex_date', 'next_payable_date', 'next_pub_date']) dividendDate(row[key]);
+  check(Array.isArray(row.annual_dividends) && row.annual_dividends.length <= 30, 'Invalid annual dividend rows.');
+  for (let i = 0; i < row.annual_dividends.length; i += 1) {
+    const annual = row.annual_dividends[i];
+    check(typeof annual.year === 'string' && /^\d{4}$/.test(annual.year) && annual.year !== '0000', 'Invalid dividend year.');
+    if (i) check(annual.year < row.annual_dividends[i - 1].year, 'Annual dividends must be newest first.');
+    for (const key of ['annual_dividend_per_share', 'annual_dividend_yield'])
+      check(typeof annual[key] === 'string' && annual[key].length <= 96 && decimal.test(annual[key]) &&
+        Number.isFinite(Number(annual[key])), 'Invalid annual dividend decimal.');
+  }
+}
+
 function pagination(page, required, operation, rows) {
   if (page === undefined && !required) return null;
   check(object(page) && typeof page.completed === 'boolean');
@@ -158,6 +188,10 @@ export async function readResearchPage(file) {
   check(symbol == null || typeof symbol === 'string' && symbol.length <= 128);
   const rows = data.rows.map((row, i) => projectRow(row, schema, data.decimals?.[i]));
   if (operation === 'read.stock-buybacks') rows.forEach(validateBuybackRow);
+  if (operation === 'read.dividend-statistics') {
+    check(data.rows.every(row => !Object.hasOwn(row, 'next_ex_date_timestamp')), 'A next dividend cannot have an ex-date timestamp.');
+    rows.forEach(row => validateDividendStatisticsRow(row, symbol));
+  }
   if (operation === 'read.economic-calendar') check(rows.every(row =>
     row.star >= 0 && row.star <= 5 && row.timestamp >= 0 && row.timestamp <= 8.64e12 &&
     (typeof row.item_type === 'string' || Number.isSafeInteger(row.item_type) && row.item_type >= 0)));

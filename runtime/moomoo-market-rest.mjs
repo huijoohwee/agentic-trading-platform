@@ -9,6 +9,7 @@ const restOnly = {
   ...arkTools, ...rankingTools, ...regionalIpoTools, ...researchRestTools,
   'read.candle-history': 'quote_history_kline',
   'read.dividend-calendar': 'rest_dividend_calendar',
+  'read.dividend-statistics': 'quote_corporate_actions_dividend_statistics',
   'read.economic-calendar': 'rest_economic_calendar_list',
 };
 export function requiresMarketRest(operation, tool) {
