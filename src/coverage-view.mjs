@@ -1,3 +1,4 @@
+import { SELECTION_TARGET_ATTRIBUTE } from '../owners/design/site/annotation-targets.js';
 import { createRecordLinkCodec } from '../owners/base/packages/views-react/dist/browser-data-view.js';
 import { report, unpackMarketQueries } from './market-query-report.mjs';
 import { mountCoverageRecords as mountRecords } from './coverage-routes-view.mjs';
@@ -80,10 +81,14 @@ export async function mountCoverageView(host) {
   });
   const queries = unpackMarketQueries(report, rows), querySection = node('section');
   querySection.id = 'coverage-market-queries';
+  querySection.setAttribute(SELECTION_TARGET_ATTRIBUTE, 'coverage-market-queries');
+  const queryHeading = node('h4', 'Outstanding market and research queries');
+  queryHeading.id = 'coverage-market-queries-heading';
+  querySection.setAttribute('aria-labelledby', queryHeading.id);
   const revision = queries[0]['Trading main'].slice(0, 7);
   const totals = [...new Set(queries.map(q => q.Transport))].map(kind =>
     queries.filter(q => q.Transport === kind).length + ' ' + kind);
-  querySection.append(node('h4', 'Outstanding market and research queries'), node('p', totals.join(' · ') + ' · Report snapshot at Trading ' + revision));
+  querySection.append(queryHeading, node('p', totals.join(' · ') + ' · Report snapshot at Trading ' + revision));
   mountCoverageRecords(querySection, queries, { id: 'market-query', title: 'Market queries', plural: 'queries', singular: 'query',
     exportColumns: report.headers.map(name => ({ id: name, name })),
     columns: [text('label', 'Route or tool'), category('Transport', 'Transport'), category('Source section', 'Source section'),
