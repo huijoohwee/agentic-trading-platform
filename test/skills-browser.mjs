@@ -116,7 +116,7 @@ export async function verifyTradingSkills(page, mobile) {
     assert.equal(proof.url, href);
     assert.equal(proof.descriptor.id, 'trading');
     assert.equal(proof.descriptor.owner, 'agentic-os');
-    assert.equal(proof.descriptor.source, 'agentic-os/skills/trading/SKILL.md');
+    assert.equal(proof.descriptor.source, 'skill/trading');
     assert.equal(proof.digest, proof.descriptor.digest, 'Linked instruction bytes match the sealed catalog digest');
     assert.match(proof.text, /^---\nname: trading\n/);
     assert.match(proof.text, /no\s+dispatch authority/i);

@@ -1,7 +1,6 @@
 import { downloadRecordView, recordFormats } from '../owners/gateway/transfer/record-export.mjs';
-import { mountDataView, mountRecordViewToolbar } from '../owners/base/packages/views-react/dist/browser-data-view.js';
+import { DATA_VIEW_BROWSER_LIMITS, mountDataView, mountRecordViewToolbar } from '../owners/base/packages/views-react/dist/browser-data-view.js';
 
-const pageSize = 12;
 const cssUrl = new URL('../owners/base/packages/views-react/dist/browser-data-view.css', import.meta.url);
 
 export function mountCoverageRecords(host, inventory, node, config, inspect) {
@@ -49,7 +48,8 @@ export function mountCoverageRecords(host, inventory, node, config, inspect) {
   }
   shadow.append(css, localStyle, toolbarHost, searchPanel, filterPanel, measurePanel, content);
   host.append(root, evidence);
-  let layout = config.layout ?? 'table', orientation = 'rows', offset = 0, sorted = false, selected, table, toolbar, matches = rows;
+  let layout = config.layout ?? 'table', orientation = 'rows', sorted = false, selected, toolbar, matches = rows;
+  const views = [];
 
   function showEvidence(row) {
     selected = row;
@@ -59,7 +59,7 @@ export function mountCoverageRecords(host, inventory, node, config, inspect) {
   function selectRecord(id) {
     showEvidence(matches.find(row => row.recordId === id));
     if (selected) config.onSelect?.(selected);
-    if (layout === 'table') table.update(viewState());
+    if (layout === 'table') render();
   }
   function matrixState() {
     const activeGroups = groups.filter(value => matches.some(row => row[groupDimension] === value));
@@ -73,14 +73,32 @@ export function mountCoverageRecords(host, inventory, node, config, inspect) {
     return { layout, columns, rows: records, orientation, ariaLabel: title + ' counts',
       onOrientationChange(value) { orientation = value; render(); } };
   }
-  const pageLength = () => layout === 'table' ? pageSize : layout === 'kanban' ? config.boardPageSize : undefined;
-  function viewState() {
-    if (layout === 'multiDimensional') return matrixState();
-    const tableView = layout === 'table', length = pageLength();
-    const page = length ? matches.slice(offset, offset + length) : matches;
-    return { layout, wrapText: tableView, columns: fields, rows: page.map(row => ({ id: row.recordId, cells: fields.map(field => String(row[field.id] ?? '')) })),
-      ariaLabel: tableView ? title + ' table' : title + ' by ' + labelFor(groupDimension).toLowerCase(), onActivateRow: selectRecord,
-      ...(tableView ? { selectedRowId: page.some(row => row === selected) ? selected.recordId : null } : { groupByColumnId: groupDimension }) };
+  function viewStates(revealSelection) {
+    if (layout === 'multiDimensional') return [matrixState()];
+    const tableView = layout === 'table';
+    const label = tableView ? title + ' table' : title + ' by ' + labelFor(groupDimension).toLowerCase();
+    const { rows: rowLimit, payloadBytes } = DATA_VIEW_BROWSER_LIMITS;
+    const columnSize = JSON.stringify(fields).length;
+    const batches = [[]];
+    let size = columnSize;
+    for (const row of matches) {
+      const record = { id: row.recordId, cells: fields.map(field => String(row[field.id] ?? '')) };
+      const cost = JSON.stringify(record).length;
+      if (batches.at(-1).length === rowLimit || size + cost > payloadBytes) {
+        batches.push([]);
+        size = columnSize;
+      }
+      batches.at(-1).push(record);
+      size += cost;
+    }
+    // Oversized inventories use adjacent Base views in the same scroll flow.
+    return batches.map((records, index) => {
+      const selectedRowId = records.some(row => row.id === selected?.recordId) ? selected.recordId : null;
+      return { layout, wrapText: tableView, columns: fields, rows: records,
+        ariaLabel: batches.length > 1 ? label + ' (' + (index + 1) + ' of ' + batches.length + ')' : label,
+        onActivateRow: selectRecord,
+        ...(tableView ? { selectedRowId, revealSelection: Boolean(selectedRowId && revealSelection) } : { groupByColumnId: groupDimension }) };
+    });
   }
   function exportData() {
     if (layout === 'multiDimensional') {
@@ -99,32 +117,37 @@ export function mountCoverageRecords(host, inventory, node, config, inspect) {
     refreshToolbar();
     if (!panel.hidden) input.focus();
   }
-  function changePage(delta) { offset += delta; selected = null; evidence.replaceChildren(); render(); }
   function refreshToolbar() {
-    const count = matches.length, length = pageLength();
-    const status = !count ? 'No matching ' + plural : length
-      ? (offset + 1) + '–' + Math.min(offset + length, count) + ' of ' + count : count + ' matching ' + plural;
+    const count = matches.length;
+    const status = count ? count + ' matching ' + (count === 1 ? singular : plural) : 'No matching ' + plural;
     const actions = [
       { id: 'search', label: 'Search ' + plural, pressed: !searchPanel.hidden, invoke: () => toggle(searchPanel, search) },
       { id: 'filter', label: 'Filter ' + plural, pressed: !filterPanel.hidden, invoke: () => toggle(filterPanel, dimensionFilter) },
     ];
     if (layout !== 'multiDimensional') actions.push({ id: 'sort', label: 'Sort by ' + fields[0].name.toLowerCase(), pressed: sorted,
       invoke() { sorted = !sorted; applyFilters(); } });
-    if (length) actions.push(
-      { id: 'previous', label: 'Previous', disabled: !offset, invoke: () => changePage(-length) },
-      { id: 'next', label: 'Next', disabled: offset + length >= count, invoke: () => changePage(length) });
     const state = { layout, status, actions, exports, label: title + ' views',
-      onLayoutChange(value) { layout = value; offset = 0; selected = null; evidence.replaceChildren(); render(); } };
+      onLayoutChange(value) { layout = value; content.scrollTo(0, 0); showEvidence(null); render(); } };
     if (toolbar) toolbar.update(state); else toolbar = mountRecordViewToolbar(toolbarHost, state);
   }
   function render(revealSelection = false) {
     refreshToolbar();
     measurePanel.hidden = !config.measure || layout !== 'multiDimensional';
     content.dataset.layout = layout;
-    if (!matches.length) { table?.destroy(); table = undefined; return; }
-    const state = viewState();
-    if (revealSelection) state.revealSelection = true;
-    if (table) table.update(state); else table = mountDataView(content, state);
+    const states = matches.length ? viewStates(revealSelection) : [];
+    while (views.length > states.length) {
+      const view = views.pop();
+      view.handle.destroy();
+      view.element.remove();
+    }
+    for (const [index, state] of states.entries()) {
+      if (views[index]) views[index].handle.update(state);
+      else {
+        const element = node('div');
+        content.append(element);
+        views.push({ element, handle: mountDataView(element, state) });
+      }
+    }
   }
   function filterRows() {
     const related = relatedOption && dimensionFilter.selectedOptions[0] === relatedOption;
@@ -135,12 +158,12 @@ export function mountCoverageRecords(host, inventory, node, config, inspect) {
     if (sorted) matches.sort((a, b) => a.label.localeCompare(b.label, 'en'));
   }
   function applyFilters() {
-    filterRows(); offset = 0; showEvidence(null); render();
+    filterRows(); content.scrollTo(0, 0); showEvidence(null); render();
   }
   search.addEventListener('input', applyFilters);
   for (const control of [dimensionFilter, groupFilter]) control.addEventListener('change', applyFilters);
   render();
-  // A relationship opens the exact record even when a different page, layout or filter is active.
+  // A relationship opens the exact record even when a different layout or filter is active.
   function showRelated(values) {
     relatedOption?.remove();
     relatedOption = undefined;
@@ -157,7 +180,8 @@ export function mountCoverageRecords(host, inventory, node, config, inspect) {
   }
   return { showRelated, destroy() {
     theme.removeEventListener('change', applyTheme);
-    table?.destroy(); toolbar?.destroy(); root.remove(); evidence.remove();
+    for (const view of views) view.handle.destroy();
+    toolbar?.destroy(); root.remove(); evidence.remove();
   }, open({ key, dimension }) {
     const row = key === undefined ? null : rows.find(item => config.key(item) === key);
     if ((key !== undefined && !row) || (dimension !== undefined && !dimensions.includes(dimension)) ||
@@ -171,7 +195,6 @@ export function mountCoverageRecords(host, inventory, node, config, inspect) {
     }
     layout = 'table'; filterRows();
     if (row && !matches.includes(row)) return false;
-    offset = row ? Math.floor(matches.indexOf(row) / pageSize) * pageSize : 0;
     showEvidence(row); render(Boolean(row));
     if (!row) {
       const heading = host.querySelector('h4'); heading.tabIndex = -1;

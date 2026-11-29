@@ -93,7 +93,7 @@ export async function mountCoverageView(host) {
     exportColumns: report.headers.map(name => ({ id: name, name })),
     columns: [text('label', 'Route or tool'), category('Transport', 'Transport'), category('Source section', 'Source section'),
       text('Related HTTP bindings', 'HTTP bindings'), text('Additional implementation evidence', 'Implementation evidence')],
-    rowDimension: 'Source section', groupDimension: 'Transport', boardPageSize: 48 }, (query, detail) => {
+    rowDimension: 'Source section', groupDimension: 'Transport' }, (query, detail) => {
     const facts = node('dl'); facts.className = 'facts';
     for (const header of report.headers) facts.append(node('dt', header), node('dd', query[header] || '—'));
     detail.append(node('h5', query.label), facts);
@@ -162,7 +162,7 @@ export async function mountCoverageView(host) {
         key: row => row.key, onSelect: row => remember({ view: 'field', group: row.tool, record: row.key }),
         columns: [{ id: 'label', name: 'Field path', format: 'code-list' }, { id: 'tool', name: 'Tool', format: 'code-list' },
           category('section', 'Location'), text('type', 'Type'), category('requirement', 'Requirement')],
-        rowDimension: 'tool', groupDimension: 'section', boardPageSize: 48 }, (row, detail) => {
+        rowDimension: 'tool', groupDimension: 'section' }, (row, detail) => {
         detail.append(node('h5', row.label), node('p', row.tool + ' · ' + row.section + ' · ' + row.type + ' · ' + row.requirement));
         if (row.rules.length) detail.append(node('p', row.rules.join(' · ')));
         if (row.wrap) detail.append(node('p', 'Response wrapper · ' + row.wrap));
