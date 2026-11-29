@@ -36,7 +36,6 @@ export async function verifyJournalUpdate(browser) {
   const server = await serveAssets(0, { assets, documentPolicy: policy, resourcePolicy: policy });
   const origin = 'http://127.0.0.1:' + server.address().port;
   const context = await browser.newContext({ viewport: { width: 360, height: 800 } });
-  const ready = 'Update ready. Save edits, close all Trading tabs at this address, then reopen.';
   try {
     await verifyChangedManifest(browser, origin, assets);
     const journal = await context.newPage(), second = await context.newPage();
@@ -44,6 +43,12 @@ export async function verifyJournalUpdate(browser) {
     await journal.getByText('Offline ready', { exact: true }).waitFor();
     await second.goto(origin);
     await second.getByText('Offline ready', { exact: true }).waitFor();
+    await Promise.all([journal, second].map(page => page.evaluate(() => {
+      window.updateControllerChanges = 0;
+      navigator.serviceWorker.addEventListener('controllerchange', () => window.updateControllerChanges++);
+    })));
+    await journal.getByLabel('Quantity').fill('2');
+    await journal.getByText('Unsaved edit', { exact: true }).waitFor();
     // Release a distinguishable document using the same integrity-checking worker.
     const previous = assets.get('index.html');
     const next = Buffer.from(previous.toString().replace('<html ', '<html data-test-release="next" '));
@@ -62,13 +67,19 @@ export async function verifyJournalUpdate(browser) {
     await context.setOffline(true);
     await journal.getByText('Working offline', { exact: true }).waitFor();
     await context.setOffline(false);
-    await journal.getByText(ready, { exact: true }).waitFor();
-    await second.getByText(ready, { exact: true }).waitFor();
+    await Promise.all([journal, second].map(page => page.waitForFunction(() => window.updateControllerChanges > 0)));
+    await journal.getByText('Offline ready', { exact: true }).waitFor();
+    await second.getByText('Offline ready', { exact: true }).waitFor();
+    assert.equal(await journal.getByLabel('Quantity').inputValue(), '2');
+    assert.equal(await journal.locator('html').getAttribute('data-test-release'), null);
     await journal.getByRole('button', { name: 'Save draft' }).click();
     await journal.getByText('Revision 1', { exact: true }).waitFor();
+
+    const network = Buffer.from(next.toString().replace('data-test-release="next"', 'data-test-release="network"'));
+    assets.set('index.html', network);
     await journal.reload();
-    await journal.getByText(ready, { exact: true }).waitFor();
-    assert.equal(await journal.locator('html').getAttribute('data-test-release'), null);
+    await journal.getByText('Offline ready', { exact: true }).waitFor();
+    assert.equal(await journal.locator('html').getAttribute('data-test-release'), 'network');
 
     await Promise.all([journal.close(), second.close()]);
     await context.setOffline(true);
@@ -77,7 +88,7 @@ export async function verifyJournalUpdate(browser) {
     await reopened.getByText('Working offline', { exact: true }).waitFor();
     assert.equal(await reopened.locator('html').getAttribute('data-test-release'), 'next');
     await reopened.getByText('Revision 1', { exact: true }).waitFor();
-    console.log('Two open journals announce the verified update and preserve the saved revision on offline reopen.');
+    console.log('Open journals activate the verified worker without reloading, prefer fresh online HTML, and retain the sealed offline fallback.');
   } finally {
     await context.close();
     server.close();

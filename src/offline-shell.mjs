@@ -19,16 +19,15 @@ export async function prepareOffline(status) {
       observe();
     });
     function show() {
-      status.textContent = registration.waiting
-        ? 'Update ready. Save edits, close all Trading tabs at this address, then reopen.'
-        : navigator.onLine ? 'Offline ready' : 'Working offline';
+      if (registration.installing) status.textContent = 'Preparing offline update…';
+      else if (registration.waiting) status.textContent = 'Update ready. Reload when your work is saved.';
+      else status.textContent = navigator.onLine ? 'Offline ready' : 'Working offline';
     }
     function watchInstall() {
       registration.installing?.addEventListener('statechange', show);
       show();
     }
-    // Let the browser activate the verified shell after the last old tab closes.
-    // An active journal or paper desk can still contain unsaved work.
+    // Activation never reloads an open document, so unsaved work remains in place.
     let lastCheck = 0;
     function checkOnReturn() {
       show();
