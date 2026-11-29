@@ -51,7 +51,7 @@ test('mapped reads cover the MCP market family and reviewed REST projections', (
   assert.equal(Object.values(summary.by_status).reduce((a, b) => a + b, 0), providerCoverage.length);
   const analyst = providerCoverage.find(entry => entry.id === 'news-research');
   assert.deepEqual(Object.keys(researchRestTools).filter(operation => !analyst.operations.includes(operation)), []);
-  assert.equal(Object.keys(researchRestTools).length, 10);
+  assert.equal(Object.keys(researchRestTools).length, 13);
   for (const operation of Object.keys(researchRestTools)) assert(summary.mapped_operations.includes(operation));
 });
 
@@ -117,7 +117,7 @@ test('pinned route inventory reconciles aliases, transport-specific evidence and
     assert.match(route.units, /Documented fields:/, operation);
     assert.equal(route.evidence, 'Signed local market REST fixture', operation);
   }
-  assert.equal(on('MCP').filter(row => row.status === 'mapped').length, 29);
+  assert.equal(on('MCP').filter(row => row.status === 'mapped').length, 31);
   const dual = on('MCP').filter(row => row.evidence === 'Signed local MCP research fixture');
   assert.equal(dual.length, Object.keys(researchTools).length);
   for (const row of dual) {

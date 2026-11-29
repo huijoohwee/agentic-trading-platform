@@ -34,7 +34,7 @@ test('every reviewed research mapping has named columns, units and a readable em
 });
 
 test('research REST columns and saved cursors follow Gateway descriptors', async () => {
-  assert.equal(Object.keys(researchRestTools).length, 10);
+  assert.equal(Object.keys(researchRestTools).length, 13);
   for (const [operation, tool] of Object.entries(researchRestTools)) {
     const descriptor = describeMoomooResearch(tool), schema = researchDisplaySchema[operation];
     assert.deepEqual(schema.columns, Object.keys(descriptor.fields), operation);

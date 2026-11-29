@@ -1,6 +1,6 @@
 import fieldRegister from 'agentic-gateway/connectors/moomoo-fields.json' with { type: 'json' };
 import { arkTools, rankingTools, regionalIpoTools, researchRestTools, researchTools, sessionTools } from '../src/moomoo-research-tools.mjs';
-import { buildMoomooSessionArguments, buildMoomooMarketRequest, projectMoomooMarketResponse, marketRestRoutes } from 'agentic-gateway/connectors/moomoo-market-rest';
+import { buildMoomooSessionArguments, buildMoomooCapitalFlowArguments, describeMoomooCapitalFlow, buildMoomooMarketRequest, projectMoomooMarketResponse, marketRestRoutes } from 'agentic-gateway/connectors/moomoo-market-rest';
 import { requireThat, sha } from './core.mjs';
 import { researchMapping } from './moomoo-research.mjs';
 
@@ -10,8 +10,6 @@ const restOnly = {
   'read.candle-history': 'quote_history_kline',
   'read.dividend-calendar': 'rest_dividend_calendar',
   'read.economic-calendar': 'rest_economic_calendar_list',
-  'read.capital-distribution': 'quote_capital_distribution',
-  'read.capital-flow-history': 'quote_capital_flow_history',
 };
 export function requiresMarketRest(operation, tool) {
   return Object.hasOwn(restOnly, operation) || Object.values(restOnly).includes(tool);
@@ -20,6 +18,8 @@ export const marketRestSpecs = Object.fromEntries(Object.entries({
   ...sessionTools,
   'read.ticker': 'quote_stock_quote', 'read.depth': 'quote_order_book',
   'read.tape': 'quote_rt_ticker', 'read.candles': 'quote_cur_kline', ...restOnly,
+  'read.capital-distribution': 'quote_capital_distribution',
+  'read.capital-flow-history': 'quote_capital_flow_history',
   ...Object.fromEntries(Object.entries(researchTools).filter(([operation]) => operation.startsWith('read.company-'))),
 }).map(([operation, tool]) => {
   const [method, path] = marketRestRoutes[tool].split(' ');
@@ -45,6 +45,25 @@ export function sessionMcpArguments(spec, inputs, allowed) {
     if (field.enum) requireThat(field.enum.includes(args[field.name]), 'INVALID_PARAMETER');
   }
   return args;
+}
+
+const capitalProfile = 'moomoo-capital-mcp/v1';
+const capitalTools = Object.freeze({
+  'read.capital-distribution': 'quote_capital_distribution',
+  'read.capital-flow-history': 'quote_capital_flow_history',
+});
+export const capitalMcpSpecs = Object.fromEntries(Object.entries(capitalTools).map(([op, tool]) => [op,
+  { profile: capitalProfile, tool, rows_path: [], pin_inputs: true, projection_digest: sha(describeMoomooCapitalFlow(tool)) }]));
+export function isCapitalMcp(operation, spec) {
+  return Object.hasOwn(capitalTools, operation) || Object.values(capitalTools).includes(spec.tool) || spec.profile === capitalProfile;
+}
+export function verifyCapitalMcp(operation, spec) {
+  requireThat(Object.hasOwn(capitalMcpSpecs, operation) && sha(capitalMcpSpecs[operation]) === sha(spec), 'INVALID_MAPPING');
+}
+export function capitalMcpArguments(spec, inputs, allowed) {
+  const { grant, ...parameters } = inputs;
+  requireThat(allowed.name === spec.tool && allowed.inputs_digest === sha(parameters), 'SCOPE_DENIED');
+  return buildMoomooCapitalFlowArguments(spec.tool, parameters);
 }
 
 export const marketRestMapping = { protocol: '1.0', operations: { ...researchMapping.operations, ...marketRestSpecs } };
