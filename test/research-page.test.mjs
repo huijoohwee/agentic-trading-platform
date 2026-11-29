@@ -95,6 +95,24 @@ test('saved capital flow history binds its millisecond cursor to the page and re
   await assert.rejects(open([row, { ...row, symbol: 'US.DIA', capital_flow_item_time: at + 1 }], more));
 });
 
+test('saved analyst consensus preserves the rating scale, ratio and price text, optional count and seconds clock', async () => {
+  const operation = 'read.analyst-consensus';
+  const row = { symbol: 'HK.00700', rating: 5, total: 44, strong_buy: '0.5000', buy: '0.2500', hold: '0.1500',
+    underperform: '0.0500', sell: '0.0500', average: '9007199254740993.1000', highest: '20.0000', lowest: '8.0000',
+    num_of_target_analysts: 38, update_time: 1780194341, update_time_str: '2026-05-31' };
+  const page = await readResearchPage(gateway(operation, [row], [{}]));
+  assert.equal(page.rows[0].rating, 5);
+  assert.equal(page.rows[0].strong_buy, '0.5000');
+  assert.equal(page.rows[0].average, '9007199254740993.1000');
+  assert.equal(page.rows[0].num_of_target_analysts, 38);
+  assert.equal(page.rows[0].update_time, 1780194341);
+  assert.equal(page.rows[0].update_time_str, '2026-05-31');
+  assert.equal(page.pagination, null);
+  const { num_of_target_analysts, ...withoutCount } = row;
+  assert.equal(Object.hasOwn((await readResearchPage(gateway(operation, [withoutCount], [{}]))).rows[0], 'num_of_target_analysts'), false);
+  await assert.rejects(readResearchPage(gateway(operation, [{ ...row, strong_buy: 0.5 }], [{}])), /invalid research result/i);
+});
+
 test('saved candle history distinguishes backward timestamps from opaque tokens and rejects conflicting continuations', async () => {
   const token = '01'.repeat(24);
   const operation = 'read.candle-history';
