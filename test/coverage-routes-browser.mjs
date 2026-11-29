@@ -158,6 +158,19 @@ export async function verifyRouteViews(page) {
   await routes.getByRole('searchbox', { name: 'Route or tool', exact: true }).fill('financials/revenue-breakdown');
   await routes.getByRole('cell', { name: 'GET /api/v1.0/quote/{symbol}/financials/revenue-breakdown', exact: true }).click();
   await routes.getByText('quote:read · Signed local market REST fixture').waitFor();
+  for (const [slug, evidence] of [
+    ['earnings-price-history', 'Signed local earnings-price-history MCP fixture'],
+    ['earnings-price-move', 'Signed local earnings-price-move MCP fixture'],
+  ]) {
+    const rest = 'GET /api/v1.0/quote/{symbol}/financials/' + slug;
+    const tool = 'quote_financials_' + slug.replaceAll('-', '_');
+    await routes.getByRole('searchbox', { name: 'Route or tool', exact: true }).fill(slug);
+    await routes.getByRole('cell', { name: rest, exact: true }).click();
+    await routes.getByText('quote:read · Signed local market REST fixture').waitFor();
+    await routes.getByRole('searchbox', { name: 'Route or tool', exact: true }).fill(tool);
+    await routes.getByRole('cell', { name: tool, exact: true }).click();
+    await routes.getByText('quote:read · ' + evidence).waitFor();
+  }
   await routes.getByRole('searchbox', { name: 'Route or tool', exact: true }).fill('news_search');
   await routes.getByRole('cell', { name: 'news_search', exact: true }).click();
   await routes.getByText('review news access · Signed local MCP research fixture').waitFor();

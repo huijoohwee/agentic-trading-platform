@@ -81,15 +81,19 @@ export const providerCoverage = Object.freeze([
     [source('api/quote/ipo/ipo-list-hk.md', '41f89c3b7de8000cfd72892975c9835ae781824f87b2cbd513bc0278375528d7')],
     'Hong Kong is mapped through MCP and REST. Signed REST fixtures cover mainland China, the US, Singapore, Malaysia and Japan. Offering prices, share counts and reported timestamps retain their source precision.'),
   family('financials', 'Company profile and financial statements', 'mapped', 'MCP+REST',
-    ['read.financials', ...companyResearchOperations, 'read.financial-statements', 'read.revenue-breakdown'],
-    ['quote_financial_statements', ...companyResearchOperations.map(operation => researchTools[operation]), 'quote_financials_revenue_breakdown'],
+    ['read.financials', ...companyResearchOperations, 'read.financial-statements', 'read.revenue-breakdown',
+      'read.earnings-price-history', 'read.earnings-price-move'],
+    ['quote_financial_statements', ...companyResearchOperations.map(operation => researchTools[operation]),
+      'quote_financials_revenue_breakdown', 'quote_financials_earnings_price_history', 'quote_financials_earnings_price_move'],
     [source('api/quote/company/profile.md', 'de67cc6e2ac7fd84acb650086fc38830e50d41fb2ae6a09569edfcc8b7c370d4'),
      source('api/quote/company/executive-background.md', 'e58bb81745f7a2d489d96fbbb03a4c093295efdad6aedd349715cef2c366ce00'),
      source('api/quote/company/executives.md', 'f1db4fff26435f981236df586ede89a68f8e8011dd3cdfc94da556b71cd1e82c'),
      source('api/quote/company/operational-efficiency.md', '564c656653d699d35691c0502cc0ecbbc68809da75c5a3abe0ab9887ea77e39c'),
      source('api/quote/financials/statements.md', 'f879dec57ec725c119c0e7d31e595198cbc8c890ba94d5c788b54a5e42085f8a'),
-     source('api/quote/financials/revenue-breakdown.md', '70b85163e82b61881cbdecc66ba54dd089982a744448cd22073286932634fd3e')],
-    'Local fixtures cover profile labels, executive disclosures and operational efficiency by fiscal period. Signed REST/MCP revenue-breakdown fixtures preserve nested dimensions, exact amount and ratio text, fiscal selectors and the screening date list.'),
+     source('api/quote/financials/revenue-breakdown.md', '70b85163e82b61881cbdecc66ba54dd089982a744448cd22073286932634fd3e'),
+     source('api/quote/financials/earnings-price-history.md', 'e640dccd33641ea62cf28a446d5a0f28d2fba11ba5551238871ccf4cea001f83'),
+     source('api/quote/financials/earnings-price-move.md', 'df1d84e69871794da3717b4f8b8cb38d7313fdb04ad49f28b49160590a78a99d')],
+    'Local fixtures cover profile labels, executive disclosures and operational efficiency by fiscal period. Signed REST/MCP revenue-breakdown fixtures preserve nested dimensions, exact amount and ratio text, fiscal selectors and the screening date list. Signed earnings fixtures preserve thirty-row price schedules, disclosure clocks, move day offsets and the overview summary.'),
   family('corporate-actions', 'Dividend announcements', 'mapped', 'MCP+REST',
     ['read.corporate-actions', 'read.dividend-calendar'], [],
     [source('api/quote/corporate-actions/dividends.md', '8d1688ba5a6003fe96da5c6a002fbd1c32f403b84a8076d7f7bc2db95b1b54ed'),
@@ -221,7 +225,14 @@ const sessionMcpNames = new Set(Object.values(sessionTools));
 const capitalMcpNames = new Set(['quote_capital_distribution', 'quote_capital_flow_history']);
 const consensusMcpNames = new Set(['quote_research_analyst_consensus']);
 const corporateMcpNames = new Set(['quote_corporate_actions_stock_splits', 'quote_corporate_actions_buybacks']);
-const financialMcpNames = new Set(['quote_financials_revenue_breakdown']);
+const financialMcpNames = new Set([
+  'quote_financials_revenue_breakdown', 'quote_financials_earnings_price_history', 'quote_financials_earnings_price_move'
+]);
+const financialMcpEvidence = Object.freeze({
+  quote_financials_revenue_breakdown: 'Signed local revenue-breakdown MCP fixture',
+  quote_financials_earnings_price_history: 'Signed local earnings-price-history MCP fixture',
+  quote_financials_earnings_price_move: 'Signed local earnings-price-move MCP fixture'
+});
 const marketFixture = units => ({ evidence: 'Signed local market REST fixture', units });
 const researchRestEvidence = Object.entries(researchRestTools).map(([, tool]) => {
   const descriptor = describeMoomooResearch(tool);
@@ -265,6 +276,8 @@ const reviewedRest = new Map([
   ['GET /api/v1.0/quote/{symbol}/financials/statements', { evidence: 'Local financial statements fixture',
     units: 'Amounts in the reported currency, percentages as supplied, and report dates in Unix milliseconds' }],
   ['GET /api/v1.0/quote/{symbol}/financials/revenue-breakdown', marketFixture('Reported-currency revenue amounts and percent ratios as exact decimal text, nested product/industry/region/business dimensions, fiscal selectors and screening date integers')],
+  ['GET /api/v1.0/quote/{symbol}/financials/earnings-price-history', marketFixture('Thirty-row earnings price schedules with disclosure clocks, publication metadata, source prices, volumes and exact decimal text')],
+  ['GET /api/v1.0/quote/{symbol}/financials/earnings-price-move', marketFixture('Earnings price movements grouped by disclosure, source day offsets and index, exact prices and option metrics, volumes, precision and overview summary')],
   ['GET /api/v1.0/quote/{symbol}/option-chain', { evidence: 'Local option-chain fixture', units: 'Contract, underlying, strike price, lot size and market-local expiry date' }],
   ['GET /api/v1.0/quote/{symbol}/option-expiration', { evidence: 'Local expiry fixture', units: 'Market-local strike date, signed days to expiry and expiration cycle' }],
   ['GET /api/v1.0/quote/option-event', { evidence: 'Local option trade fixture', units: 'Execution and expiry in Unix microseconds, trade price, Greeks and IV in percent' }],
@@ -361,7 +374,7 @@ function disposition(methodPath, topic, name) {
   if (corporateMcpNames.has(name) && reviewedRest.has(methodPath))
     return ['mapped', 'quote:read', name === 'quote_corporate_actions_buybacks' ? 'Signed local stock-buybacks MCP fixture' : 'Signed local stock-splits MCP fixture'];
   if (financialMcpNames.has(name) && reviewedRest.has(methodPath))
-    return ['mapped', 'quote:read', 'Signed local revenue-breakdown MCP fixture'];
+    return ['mapped', 'quote:read', financialMcpEvidence[name]];
   if (name && researchMcpNames.has(name) && reviewedRest.has(methodPath)) {
     return ['mapped', path.startsWith('/api/v1.0/news/') ? 'review news access' : 'quote:read', 'Signed local MCP research fixture'];
   }

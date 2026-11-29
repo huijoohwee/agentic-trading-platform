@@ -140,6 +140,103 @@ function validateRevenueBreakdownRow(row, symbol) {
   }
 }
 
+const earningsPublicationTypes = new Set([0, 1, 2]);
+const historyDecimals = ['predict_vola_ratio_newest', 'predict_vola_ratio_highest', 'predict_vola_val_newest',
+  'predict_vola_val_highest', 'option_iv_crush', 'option_strike_date_iv_crush', 'open_price', 'close_price',
+  'highest_price', 'lowest_price', 'last_close_price', 'schedule_close_price'];
+const moveDecimals = ['open_price', 'close_price', 'highest_price', 'lowest_price', 'last_close_price', 'option_iv', 'option_hv'];
+function earningsDate(value) {
+  check(typeof value === 'string' && /^\d{4}-\d\d-\d\d$/.test(value), 'Invalid earnings market date.');
+  const millis = Date.parse(value + 'T00:00:00Z');
+  check(Number.isFinite(millis) && new Date(millis).toISOString().slice(0, 10) === value, 'Invalid earnings market date.');
+}
+function earningsTime(value) {
+  check(typeof value === 'string' && /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/.test(value), 'Invalid earnings disclosure time.');
+  const millis = Date.parse(value.replace(' ', 'T') + 'Z');
+  check(Number.isFinite(millis) && new Date(millis).toISOString().slice(0, 19).replace('T', ' ') === value,
+    'Invalid earnings disclosure time.');
+}
+function earningsWhole(value, min, max, message) {
+  check(Number.isSafeInteger(value) && value >= min && value <= max, message);
+}
+function validateEarningsPriceHistory(rows, symbol) {
+  const stableFields = ['fiscal_year', 'financial_type', 'period_text', 'is_current', 'pub_trading_day',
+    'pub_trading_day_str', 'pub_time', 'pub_time_str', 'pub_type', 'trading_day', 'trading_day_str'];
+  const seen = new Set();
+  let currentCount = 0;
+  for (let start = 0; start < rows.length;) {
+    let end = start + 1;
+    while (end < rows.length && stableFields.every(key => Object.is(rows[end][key], rows[start][key]))) end += 1;
+    const group = rows.slice(start, end);
+    check(group.length === 30, 'Invalid earnings history schedule length.');
+    check(group.every((row, index) => row.schedule_delta === index - 15), 'Invalid earnings history schedule order.');
+    const key = JSON.stringify([group[0].fiscal_year, group[0].financial_type, group[0].period_text, group[0].pub_trading_day]);
+    check(!seen.has(key), 'Duplicate earnings history period.');
+    if (group[0].is_current) currentCount += 1;
+    seen.add(key);
+    for (const row of group) {
+      check(row.symbol === (symbol ?? row.symbol), 'A saved earnings row has the wrong symbol.');
+      earningsWhole(row.fiscal_year, 0, 9999, 'Invalid earnings fiscal year.');
+      check(revenueFinancialTypes.has(row.financial_type), 'Invalid earnings financial type.');
+      check(revenueText(row.period_text, 64), 'Invalid earnings period text.');
+      check(typeof row.is_current === 'boolean', 'Invalid earnings current-period flag.');
+      check(earningsPublicationTypes.has(row.pub_type), 'Invalid earnings publication type.');
+      earningsWhole(row.pub_trading_day, 0, 8.64e15, 'Invalid earnings publication clock.');
+      earningsWhole(row.pub_time, 0, 8.64e12, 'Invalid earnings disclosure clock.');
+      earningsWhole(row.trading_day, 0, 8.64e15, 'Invalid earnings trading clock.');
+      earningsWhole(row.volume, 0, Number.MAX_SAFE_INTEGER, 'Invalid earnings volume.');
+      earningsWhole(row.schedule_delta, -15, 14, 'Invalid earnings schedule delta.');
+      earningsDate(row.pub_trading_day_str);
+      earningsTime(row.pub_time_str);
+      earningsDate(row.trading_day_str);
+      check(historyDecimals.every(key => revenueDecimal(row[key])), 'Invalid earnings decimal.');
+    }
+    start = end;
+  }
+  check(currentCount <= 1, 'Multiple current earnings periods.');
+}
+function validateEarningsPriceMove(rows, summary, symbol) {
+  const stableFields = ['fiscal_year', 'financial_type', 'period_text', 'pub_trading_day', 'pub_trading_day_str',
+    'pub_type', 'price_info_index'];
+  const seen = new Set();
+  let periods = 0;
+  for (let start = 0; start < rows.length;) {
+    let end = start + 1;
+    while (end < rows.length && stableFields.every(key => Object.is(rows[end][key], rows[start][key]))) end += 1;
+    const group = rows.slice(start, end);
+    const key = JSON.stringify([group[0].fiscal_year, group[0].financial_type, group[0].period_text, group[0].pub_trading_day]);
+    check(!seen.has(key), 'Duplicate earnings movement period.');
+    const offsets = group.map(row => row.day_offset);
+    check(new Set(offsets).size === offsets.length, 'Duplicate earnings movement day offset.');
+    const zero = offsets.indexOf(0);
+    check(zero >= 0 && offsets.lastIndexOf(0) === zero && group[0].price_info_index === zero,
+      'Invalid earnings movement disclosure index.');
+    for (const row of group) {
+      check(row.symbol === (symbol ?? row.symbol), 'A saved earnings row has the wrong symbol.');
+      earningsWhole(row.fiscal_year, 0, 9999, 'Invalid earnings fiscal year.');
+      check(revenueFinancialTypes.has(row.financial_type), 'Invalid earnings financial type.');
+      check(revenueText(row.period_text, 64), 'Invalid earnings period text.');
+      check(earningsPublicationTypes.has(row.pub_type), 'Invalid earnings publication type.');
+      earningsWhole(row.pub_trading_day, 0, 8.64e12, 'Invalid earnings publication clock.');
+      earningsWhole(row.trading_day, 0, 8.64e12, 'Invalid earnings trading clock.');
+      earningsWhole(row.price_info_index, 0, 4999, 'Invalid earnings movement disclosure index.');
+      check(Number.isSafeInteger(row.day_offset), 'Invalid earnings movement day offset.');
+      earningsWhole(row.volume, 0, Number.MAX_SAFE_INTEGER, 'Invalid earnings volume.');
+      earningsWhole(row.volume_precision, 0, Number.MAX_SAFE_INTEGER, 'Invalid earnings volume precision.');
+      earningsDate(row.pub_trading_day_str);
+      earningsDate(row.trading_day_str);
+      check(moveDecimals.every(key => revenueDecimal(row[key])), 'Invalid earnings decimal.');
+    }
+    seen.add(key);
+    periods += 1;
+    start = end;
+  }
+  check(periods <= 50, 'Too many earnings movement periods.');
+  earningsWhole(summary.overview_recent_period_count, 0, 50, 'Invalid earnings overview count.');
+  check(summary.overview_recent_period_count <= periods, 'Invalid earnings overview period count.');
+  check(revenueDecimal(summary.overview_avg_earnings_day_change_pct), 'Invalid earnings overview decimal.');
+}
+
 function pagination(page, required, operation, rows) {
   if (page === undefined && !required) return null;
   check(object(page) && typeof page.completed === 'boolean');
@@ -228,6 +325,7 @@ export async function readResearchPage(file) {
     rows.forEach(row => validateDividendStatisticsRow(row, symbol));
   }
   if (operation === 'read.revenue-breakdown') rows.forEach(row => validateRevenueBreakdownRow(row, symbol));
+  if (operation === 'read.earnings-price-history') validateEarningsPriceHistory(rows, symbol);
   if (operation === 'read.economic-calendar') check(rows.every(row =>
     row.star >= 0 && row.star <= 5 && row.timestamp >= 0 && row.timestamp <= 8.64e12 &&
     (typeof row.item_type === 'string' || Number.isSafeInteger(row.item_type) && row.item_type >= 0)));
@@ -246,6 +344,7 @@ export async function readResearchPage(file) {
   const summarySource = data.summary ?? attestedPage?.summary;
   const metadata = schema.metadata ? projectRow(metadataSource, schema.metadata) : undefined;
   const summary = schema.summary ? projectRow(summarySource, schema.summary) : undefined;
+  if (operation === 'read.earnings-price-move') validateEarningsPriceMove(rows, summary, symbol);
   return { operation, binding: provider + ' · ' + source, observed, symbol, revision, units: schema.units,
     ...(metadata && { metadata }), ...(summary && { summary }),
     rows, pagination: pagination(data.pagination, schema.paged, operation, rows),

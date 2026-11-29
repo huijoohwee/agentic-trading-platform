@@ -1,6 +1,6 @@
 import { STOCK_SCREEN_TOOL, buildMoomooStockScreen, projectMoomooStockScreen } from 'agentic-gateway/connectors/moomoo-stock-screen';
 import { rankingTools, regionalIpoTools } from '../src/moomoo-research-tools.mjs';
-import { requiresMarketRest, marketRestSpecs, sessionMcpSpecs, isSessionMcp, verifySessionMcp, sessionMcpArguments, capitalMcpSpecs, isCapitalMcp, verifyCapitalMcp, capitalMcpArguments, consensusMcpSpecs, isConsensusMcp, verifyConsensusMcp, consensusMcpArguments, corporateMcpSpecs, isCorporateMcp, verifyCorporateMcp, corporateMcpArguments, financialMcpSpecs, isFinancialMcp, verifyFinancialMcp, financialMcpArguments, marketPage } from './moomoo-market-rest.mjs';
+import { requiresMarketRest, marketRestSpecs, sessionMcpSpecs, isSessionMcp, verifySessionMcp, sessionMcpArguments, capitalMcpSpecs, isCapitalMcp, verifyCapitalMcp, capitalMcpArguments, consensusMcpSpecs, isConsensusMcp, verifyConsensusMcp, consensusMcpArguments, corporateMcpSpecs, isCorporateMcp, verifyCorporateMcp, corporateMcpArguments, financialMcpSpecs, isFinancialMcp, verifyFinancialMcp, financialMcpArguments, validateFinancialMcpSource, marketPage } from './moomoo-market-rest.mjs';
 import { createPrivateKey, sign } from 'node:crypto';
 import { accountOperation, historyOperation, simulatorOperation, verifySimulatorMcpSpec, verifySimulatorDescriptor,
   validateSimulatorRead, simulatorMcpArguments, selectedSimulatorAccount, simulatorPage, historyPagination } from './moomoo-simulator-read.mjs';
@@ -222,7 +222,9 @@ export function createMcpMarketReadAdapter({ provider, token, mapping, attestati
         metadata.account = operation === accountOperation ? rows[0] : selected;
         if (operation === historyOperation) metadata.pagination = historyPagination(body, request, binding);
       } else if (capitalRead || consensusRead || corporateRead || financialRead) {
-        ({ rows, decimals, ...metadata } = marketPage(spec, request, JSON.stringify(providerFields(source))));
+        const body = providerFields(source);
+        if (financialRead) validateFinancialMcpSource(spec, body);
+        ({ rows, decimals, ...metadata } = marketPage(spec, request, JSON.stringify(body)));
       } else if (sessionRead) {
         ({ rows, decimals } = marketPage(spec, request, JSON.stringify(providerFields(source))));
       } else if (screen) {
