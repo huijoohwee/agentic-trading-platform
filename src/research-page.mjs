@@ -28,9 +28,18 @@ function projectRow(source, schema, precise = {}) {
     check(Object.hasOwn(source, key));
     const value = source[key];
     check(value !== null || schema.nullable?.includes(key) || optional.includes(key));
-    if (schema.nested?.[key]) {
+    const child = schema.nested?.[key] ?? schema.objects?.[key];
+    if (child && schema.nested?.[key]) {
       check(Array.isArray(value));
-      row[key] = value.map(item => projectRow(item, schema.nested[key]));
+      row[key] = value.map(item => projectRow(item, child));
+    } else if (child) {
+      row[key] = projectRow(value, child);
+    } else if (schema.textArrays?.includes(key)) {
+      check(Array.isArray(value) && value.length <= (schema.textArrayLimits?.[key] ?? 600), 'Invalid saved text array.');
+      row[key] = value.map(item => {
+        check(typeof item === 'string', 'Invalid saved text array item.');
+        return item;
+      });
     } else if (Object.hasOwn(precise, key)) {
       const exact = precise[key];
       check(typeof exact === 'string' && exact.length <= 64 && decimal.test(exact) &&
@@ -268,6 +277,106 @@ function validateEarningsPriceMove(rows, summary, symbol) {
   check(revenueDecimal(summary.overview_avg_earnings_day_change_pct), 'Invalid earnings overview decimal.');
 }
 
+const earningsCardPeriods = new Set(['Q1', 'Q2', 'Q3', 'Q4', 'H1', 'Q9', 'FY']);
+const earningsCardPublishTypes = new Set(['PRE_MARKET', 'AFTER_HOURS', 'REGULAR']);
+const earningsCardIndicatorTypes = new Set(['OPERATING_REVENUE', 'BASIC_EPS', 'NET_INCOME', 'NET_INCOME_COMMON_SHAREHOLDER']);
+const earningsCardSurpriseLabels = new Set(['BEAT', 'MISS', 'MEET', 'NONE']);
+const jpDataTypes = new Set(['COMPANY_FORECAST', 'COMPANY_ACTUAL']);
+const jpRevisionTypes = new Set(['FIRST', 'NOT_REVISED', 'UP', 'DOWN']);
+const jpMetricArrays = ['sales_items', 'operating_profit_items', 'ordinary_profit_items', 'net_profit_items'];
+function earningsSourceText(value, max, content = false) {
+  return typeof value === 'string' && value.length <= max && value.isWellFormed() &&
+    !(content ? /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/u : /[\u0000-\u001f\u007f]/u).test(value);
+}
+function earningsCurrency(value) {
+  check(typeof value === 'string' && /^[A-Z]{1,10}$/.test(value), 'Invalid earnings currency.');
+}
+function earningsFiscalMonth(value) {
+  earningsWhole(value, 100001, 999912, 'Invalid fiscal month.');
+  check(value % 100 >= 1 && value % 100 <= 12, 'Invalid fiscal month.');
+}
+function jpSavedSymbol(value, symbol) {
+  check(typeof value === 'string' && value.length <= 32 && /^[A-Z0-9_]+\.[A-Za-z0-9_.-]+$/.test(value) &&
+    value.startsWith('JP.') && value === (symbol ?? value), 'A saved JP row has the wrong symbol.');
+}
+function validateEarningsCard(rows, symbol) {
+  check(rows.length === 1, 'A saved earnings card must contain one aggregate row.');
+  const row = rows[0];
+  check(typeof row.symbol === 'string' && row.symbol.length <= 32 && /^[A-Z0-9_]+\.[A-Za-z0-9_.-]+$/.test(row.symbol) &&
+    row.symbol === (symbol ?? row.symbol), 'A saved earnings card has the wrong symbol.');
+  earningsWhole(row.fiscal_year, 1000, 9999, 'Invalid earnings card fiscal year.');
+  check(earningsCardPeriods.has(row.period), 'Invalid earnings card period.');
+  earningsCurrency(row.currency_code);
+  earningsWhole(row.publish_time, 0, 8.64e12, 'Invalid earnings card publication clock.');
+  check(earningsCardPublishTypes.has(row.publish_type), 'Invalid earnings card publication type.');
+  check(earningsSourceText(row.scheme, 2048), 'Invalid earnings card scheme.');
+  try {
+    const url = new URL(row.scheme);
+    check(['https:', 'http:'].includes(url.protocol) && !url.username && !url.password, 'Invalid earnings card scheme.');
+  } catch { check(false, 'Invalid earnings card scheme.'); }
+  check(earningsSourceText(row.highlights_content, 16000, true), 'Invalid earnings card highlights.');
+  check(Array.isArray(row.performance_insights) && row.performance_insights.length <= 100 &&
+    row.performance_insights.every(value => earningsSourceText(value, 4096, true)), 'Invalid earnings card insights.');
+  check(Array.isArray(row.indicators) && row.indicators.length <= 4, 'Invalid earnings card indicators.');
+  const types = row.indicators.map(item => item.indicator_type);
+  check(types.every(type => earningsCardIndicatorTypes.has(type)) && new Set(types).size === types.length,
+    'Invalid or duplicate earnings card indicator.');
+  for (const item of row.indicators) {
+    for (const key of ['actual_value', 'predict_value', 'last_year_actual_value', 'surprise_diff'])
+      check(earningsSourceText(item[key], 256), 'Invalid earnings card indicator amount.');
+    for (const key of ['actual_yoy', 'predict_yoy', 'surprise_pct'])
+      check(revenueDecimal(item[key]), 'Invalid earnings card indicator decimal.');
+    check(earningsCardSurpriseLabels.has(item.surprise_label), 'Invalid earnings card surprise label.');
+    check(typeof item.is_only_predict === 'boolean', 'Invalid earnings card prediction flag.');
+  }
+}
+function validateJpProgressItem(item) {
+  earningsFiscalMonth(item.fy_end);
+  earningsWhole(item.period_type, 0, Number.MAX_SAFE_INTEGER, 'Invalid JP period type.');
+  for (const key of ['actual_value', 'initial_company_forecast', 'latest_company_forecast', 'analyst_consensus'])
+    check(earningsSourceText(item[key], 256), 'Invalid JP progress amount.');
+  check(revenueDecimal(item.progress_rate), 'Invalid JP progress rate.');
+}
+function validateJpPerformanceProgress(rows, symbol) {
+  check(rows.length === 1, 'A saved JP progress page must contain one aggregate row.');
+  const row = rows[0];
+  jpSavedSymbol(row.symbol, symbol);
+  earningsCurrency(row.currency_code);
+  check(object(row.overview) && object(row.current_progress_rate), 'Invalid JP progress aggregates.');
+  earningsFiscalMonth(row.overview.fy_end);
+  check(earningsSourceText(row.overview.ordinary_profit, 256), 'Invalid JP ordinary profit.');
+  check(revenueDecimal(row.overview.performance_rate), 'Invalid JP performance rate.');
+  earningsDate(row.overview.announcement_date);
+  earningsFiscalMonth(row.current_progress_rate.fy_end);
+  for (const key of ['sales_progress_rate', 'op_progress_rate', 'rp_progress_rate', 'np_progress_rate'])
+    check(revenueDecimal(row.current_progress_rate[key]), 'Invalid JP current progress rate.');
+  for (const key of jpMetricArrays) {
+    const items = row[key];
+    check(Array.isArray(items) && items.length <= 100, 'Invalid JP progress items.');
+    const identities = items.map(item => item.fy_end + ':' + item.period_type);
+    check(new Set(identities).size === identities.length, 'Duplicate JP progress item.');
+    items.forEach(validateJpProgressItem);
+  }
+}
+function validateJpPerformanceRevised(rows, symbol) {
+  check(rows.length <= 200, 'Too many saved JP revision rows.');
+  const identities = new Set();
+  for (const row of rows) {
+    jpSavedSymbol(row.symbol, symbol);
+    earningsCurrency(row.currency_code);
+    earningsDate(row.announcement_date);
+    earningsFiscalMonth(row.fy_end);
+    check(jpDataTypes.has(row.data_type), 'Invalid JP revision data type.');
+    for (const key of ['sales', 'op', 'rp', 'np']) {
+      check(earningsSourceText(row[key + '_value'], 256), 'Invalid JP revised amount.');
+      check(jpRevisionTypes.has(row[key + '_revised_type']), 'Invalid JP revision type.');
+    }
+    const identity = JSON.stringify([row.announcement_date, row.fy_end, row.data_type]);
+    check(!identities.has(identity), 'Duplicate JP revision row.');
+    identities.add(identity);
+  }
+}
+
 function pagination(page, required, operation, rows) {
   if (page === undefined && !required) return null;
   check(object(page) && typeof page.completed === 'boolean');
@@ -357,6 +466,9 @@ export async function readResearchPage(file) {
   }
   if (operation === 'read.revenue-breakdown') rows.forEach(row => validateRevenueBreakdownRow(row, symbol));
   if (operation === 'read.financial-estimates') validateFinancialEstimates(rows, symbol);
+  if (operation === 'read.earnings-card') validateEarningsCard(rows, symbol);
+  if (operation === 'read.jp-performance-progress') validateJpPerformanceProgress(rows, symbol);
+  if (operation === 'read.jp-performance-revised') validateJpPerformanceRevised(rows, symbol);
   if (operation === 'read.earnings-price-history') validateEarningsPriceHistory(rows, symbol);
   if (operation === 'read.economic-calendar') check(rows.every(row =>
     row.star >= 0 && row.star <= 5 && row.timestamp >= 0 && row.timestamp <= 8.64e12 &&

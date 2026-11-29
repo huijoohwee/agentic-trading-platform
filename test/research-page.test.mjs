@@ -9,6 +9,31 @@ import { researchDisplaySchema } from '../src/research-display-schema.mjs';
 import { readResearchPage } from '../src/research-page.mjs';
 
 const at = Date.UTC(2026, 10, 24);
+const earningsCardFixture = () => ({ symbol: 'HK.00700', fiscal_year: 2026, period: 'Q4', currency_code: 'HKD',
+  publish_time: 1794790400000, publish_type: 'AFTER_HOURS', scheme: 'https://example.com/earnings/2026-q4',
+  highlights_content: 'Revenue expanded.\nMargins improved.', performance_insights: ['Revenue beat estimates'], indicators: [
+    { indicator_type: 'OPERATING_REVENUE', actual_value: '123.4500', actual_yoy: '12.345678901234567',
+      predict_value: '120.0000', predict_yoy: '10.2500', last_year_actual_value: '109.8700', surprise_diff: '3.4500',
+      surprise_pct: '2.875000000000000001', surprise_label: 'BEAT', is_only_predict: false },
+    { indicator_type: 'BASIC_EPS', actual_value: '1.2500', actual_yoy: '-2.5000', predict_value: '1.2000',
+      predict_yoy: '0', last_year_actual_value: '1.2800', surprise_diff: '0.0500', surprise_pct: '4.1667',
+      surprise_label: 'BEAT', is_only_predict: false },
+  ] });
+const jpProgressItemFixture = (fyEnd = 202603, period = 1, rate = '80.125000000000000001') => ({ fy_end: fyEnd,
+  period_type: period, actual_value: '1,200.00', progress_rate: rate, initial_company_forecast: '1,000.00',
+  latest_company_forecast: '1,150.00', analyst_consensus: '1,180.00' });
+const jpProgressFixture = () => ({ symbol: 'JP.7203', currency_code: 'JPY',
+  overview: { fy_end: 202603, ordinary_profit: '1,234.50', performance_rate: '75.123400000000000001',
+    announcement_date: '2026-05-12' },
+  current_progress_rate: { fy_end: 202603, sales_progress_rate: '80.125000000000000001',
+    op_progress_rate: '75.500000000000000001', rp_progress_rate: '76.250000000000000001',
+    np_progress_rate: '74.750000000000000001' },
+  sales_items: [jpProgressItemFixture(), jpProgressItemFixture(202603, 2, '81.2500')],
+  operating_profit_items: [jpProgressItemFixture(202603, 1, '75.5000')], ordinary_profit_items: [], net_profit_items: [] });
+const jpRevisionFixture = () => ({ symbol: 'JP.7203', currency_code: 'JPY', announcement_date: '2026-05-12',
+  fy_end: 202603, data_type: 'COMPANY_FORECAST', sales_value: '1,200.00', sales_revised_type: 'UP',
+  op_value: '123.40', op_revised_type: 'UP', rp_value: '120.00', rp_revised_type: 'NOT_REVISED',
+  np_value: '80.00', np_revised_type: 'DOWN' });
 function gateway(operation, rows, decimals, metadata = {}) {
   const context = schema => Object.fromEntries(schema.columns.map(key => [key,
     schema.decimalText?.includes(key) ? '0.0000' : schema.integers?.includes(key) ? 0 : 'fixture']));
@@ -26,7 +51,10 @@ test('every reviewed research mapping has named columns, units and a readable em
     const schema = researchDisplaySchema[name];
     assert.ok(schema.columns.length && schema.units);
     const rows = name === 'read.financial-estimates' ? [{ symbol: 'US.AAPL', period_type: 'AUTO', currency: 'USD',
-      historical_estimates: [], future_estimates: [] }] : [];
+      historical_estimates: [], future_estimates: [] }]
+      : name === 'read.earnings-card' ? [{ ...earningsCardFixture(), performance_insights: [], indicators: [] }]
+        : name === 'read.jp-performance-progress' ? [{ ...jpProgressFixture(), sales_items: [],
+          operating_profit_items: [] }] : [];
     const page = await readResearchPage(gateway(name, rows, rows.map(() => ({})), schema.paged
       ? { pagination: { completed: true, next_cursor: null, total: 0, ...(name === 'read.candle-history' && { next_page_token: null, next_time: null }),
           ...(name === 'read.capital-flow-history' && { next_time: null }),
@@ -350,6 +378,104 @@ test('saved financial estimates preserve separate historical and future periods,
   await assert.rejects(readResearchPage(gateway(operation, [], [])), /invalid research result|estimate/i);
 });
 
+test('saved earnings cards preserve nested indicators, exact percentages and bounded insight text', async () => {
+  const operation = 'read.earnings-card', schema = researchDisplaySchema[operation], row = earningsCardFixture();
+  assert.equal(schema.rowLimit, 1);
+  assert.equal(schema.nested.indicators.rowLimit, 4);
+  assert.deepEqual(schema.textArrays, ['performance_insights']);
+  assert.equal(schema.textArrayLimits.performance_insights, 100);
+  assert.deepEqual(schema.nested.indicators.decimalText, ['actual_yoy', 'predict_yoy', 'surprise_pct']);
+  const open = (changed = row, binding = row.symbol) => readResearchPage(gateway(operation, [changed], [{}],
+    { market: binding === undefined ? {} : { symbol: binding } }));
+  const page = await open();
+  assert.deepEqual(page.rows, [row]);
+  assert.equal(page.symbol, row.symbol);
+  assert.equal(page.pagination, null);
+  assert.match(page.units, /exact percentage tokens/);
+  const empty = await open({ ...row, performance_insights: [], indicators: [] });
+  assert.deepEqual(empty.rows[0].performance_insights, []);
+  assert.deepEqual(empty.rows[0].indicators, []);
+  const first = row.indicators[0];
+  for (const invalid of [
+    { ...row, symbol: 'US.AAPL' }, { ...row, fiscal_year: 999 }, { ...row, fiscal_year: 2026.5 },
+    { ...row, period: 'Q5' }, { ...row, currency_code: 'hkd' }, { ...row, publish_time: -1 },
+    { ...row, publish_type: 'CLOSED' }, { ...row, scheme: 'javascript:alert(1)' },
+    { ...row, scheme: 'https://user:secret@example.com/earnings' }, { ...row, highlights_content: 'bad\u0000content' },
+    { ...row, performance_insights: Array.from({ length: 101 }, () => 'insight') },
+    { ...row, performance_insights: ['x'.repeat(4097)] }, { ...row, performance_insights: [1] },
+    { ...row, indicators: Array.from({ length: 5 }, () => first) },
+    { ...row, indicators: [first, first] }, { ...row, indicators: [{ ...first, indicator_type: 'OTHER' }] },
+    { ...row, indicators: [{ ...first, actual_value: 123.45 }] },
+    { ...row, indicators: [{ ...first, actual_yoy: 12.345 }] },
+    { ...row, indicators: [{ ...first, surprise_pct: 'NaN' }] },
+    { ...row, indicators: [{ ...first, surprise_label: 'UNKNOWN' }] },
+    { ...row, indicators: [{ ...first, is_only_predict: 'false' }] },
+  ]) await assert.rejects(open(invalid), /invalid research result|earnings|saved text array/i);
+  await assert.rejects(open(row, 'US.AAPL'), /earnings card/i);
+  await assert.rejects(readResearchPage(gateway(operation, [], [])), /invalid research result|earnings card/i);
+});
+
+test('saved JP progress preserves object aggregates and exact nested metric rates while enforcing JP bounds', async () => {
+  const operation = 'read.jp-performance-progress', schema = researchDisplaySchema[operation], row = jpProgressFixture();
+  assert.equal(schema.rowLimit, 1);
+  assert.deepEqual(Object.keys(schema.objects), ['overview', 'current_progress_rate']);
+  for (const key of ['sales_items', 'operating_profit_items', 'ordinary_profit_items', 'net_profit_items'])
+    assert.equal(schema.nested[key].rowLimit, 100);
+  const open = (changed = row, binding = row.symbol) => readResearchPage(gateway(operation, [changed], [{}],
+    { market: binding === undefined ? {} : { symbol: binding } }));
+  const page = await open();
+  assert.deepEqual(page.rows, [row]);
+  assert.equal(page.symbol, row.symbol);
+  assert.equal(page.pagination, null);
+  assert.match(page.units, /JP-only fiscal progress/);
+  const empty = await open({ ...row, sales_items: [], operating_profit_items: [], ordinary_profit_items: [], net_profit_items: [] });
+  assert.deepEqual(empty.rows[0].sales_items, []);
+  for (const invalid of [
+    { ...row, symbol: 'US.AAPL' }, { ...row, symbol: 'HK.00700' }, { ...row, currency_code: 'jpy' },
+    { ...row, overview: [] }, { ...row, current_progress_rate: [] },
+    { ...row, overview: { ...row.overview, fy_end: 10001 } },
+    { ...row, overview: { ...row.overview, fy_end: 202613 } },
+    { ...row, overview: { ...row.overview, ordinary_profit: 1234.5 } },
+    { ...row, overview: { ...row.overview, performance_rate: 75.5 } },
+    { ...row, overview: { ...row.overview, announcement_date: '2026-02-30' } },
+    { ...row, current_progress_rate: { ...row.current_progress_rate, fy_end: 202600 } },
+    { ...row, current_progress_rate: { ...row.current_progress_rate, sales_progress_rate: 80.125 } },
+    { ...row, sales_items: [row.sales_items[0], row.sales_items[0]] },
+    { ...row, sales_items: Array.from({ length: 101 }, (_, index) => jpProgressItemFixture(202603, index)) },
+    { ...row, sales_items: [{ ...row.sales_items[0], period_type: '1' }] },
+    { ...row, sales_items: [{ ...row.sales_items[0], actual_value: 1200 }] },
+    { ...row, sales_items: [{ ...row.sales_items[0], progress_rate: 80.125 }] },
+    { ...row, sales_items: row.sales_items[0] },
+  ]) await assert.rejects(open(invalid), /invalid research result|JP|earnings|fiscal month/i);
+  await assert.rejects(open(row, 'US.AAPL'), /JP/i);
+  await assert.rejects(readResearchPage(gateway(operation, [], [])), /invalid research result|JP/i);
+});
+
+test('saved JP revisions preserve source statements and reject invalid identities, enums and aggregate bounds', async () => {
+  const operation = 'read.jp-performance-revised', schema = researchDisplaySchema[operation];
+  const first = jpRevisionFixture();
+  const second = { ...first, announcement_date: '2026-02-10', data_type: 'COMPANY_ACTUAL',
+    sales_revised_type: 'FIRST', op_revised_type: 'FIRST', rp_revised_type: 'FIRST', np_revised_type: 'FIRST' };
+  assert.equal(schema.rowLimit, 200);
+  const open = (rows = [first, second], binding = first.symbol) => readResearchPage(gateway(operation, rows,
+    rows.map(() => ({})), { market: binding === undefined ? {} : { symbol: binding } }));
+  const page = await open();
+  assert.deepEqual(page.rows, [first, second]);
+  assert.equal(page.symbol, first.symbol);
+  assert.equal(page.pagination, null);
+  assert.match(page.units, /JP-only fiscal revisions/);
+  assert.deepEqual((await open([])).rows, []);
+  for (const invalid of [
+    { ...first, symbol: 'US.AAPL' }, { ...first, symbol: 'HK.00700' }, { ...first, currency_code: 'jpy' },
+    { ...first, announcement_date: '2026-02-30' }, { ...first, fy_end: 10001 }, { ...first, fy_end: 202613 },
+    { ...first, data_type: 'ANALYST_FORECAST' }, { ...first, sales_value: 1200 },
+    { ...first, sales_revised_type: 'FLAT' }, { ...first, op_revised_type: null },
+  ]) await assert.rejects(open([invalid]), /invalid research result|JP|earnings|fiscal month/i);
+  await assert.rejects(open([first, first]), /Duplicate JP revision row/i);
+  await assert.rejects(open(Array.from({ length: 201 }, () => first)), /invalid research result/i);
+  await assert.rejects(open([first], 'US.AAPL'), /JP/i);
+});
+
 test('saved earnings history restores exact schedule values and rejects malformed periods', async () => {
   const operation = 'read.earnings-price-history', symbol = 'HK.00700';
   assert.equal(researchDisplaySchema[operation].rowLimit, 5000);
@@ -425,12 +551,12 @@ test('saved earnings movements preserve disclosure indexes, exact metrics and ov
     replace(0, { price_info_index: 5000 }), replace(0, { day_offset: 1.5 }), replace(0, { volume: -1 }),
     replace(0, { volume_precision: -1 }), replace(0, { pub_trading_day_str: '2026-02-30' }),
     replace(0, { trading_day_str: '2026-1-21' }), replace(0, { option_iv: 31.095 }),
-  ]) await assert.rejects(open(invalid), /invalid research result|earnings/i);
+  ]) await assert.rejects(open(invalid), /invalid research result|earnings|saved text array/i);
   for (const invalid of [
     { ...summary, overview_recent_period_count: 3 }, { ...summary, overview_recent_period_count: 51 },
     { ...summary, overview_recent_period_count: 1.5 }, { ...summary, overview_avg_earnings_day_change_pct: 'NaN' },
     { ...summary, overview_avg_earnings_day_change_pct: 0.1 },
-  ]) await assert.rejects(open(rows, invalid), /invalid research result|earnings/i);
+  ]) await assert.rejects(open(rows, invalid), /invalid research result|earnings|saved text array/i);
   const manyPeriods = Array.from({ length: 51 }, (_, index) => group(2000 + index)).flat();
   await assert.rejects(open(manyPeriods, { ...summary, overview_recent_period_count: 50 }), /Too many earnings/i);
   await assert.rejects(open(rows, summary, decimals, 'US.AAPL'), /earnings/i);

@@ -175,6 +175,47 @@ export async function verifySavedResearch(page, calendar) {
   await view.getByText(revenue.breakdown_list[0].item_list[0].ratio, { exact: true }).waitFor();
   await view.getByText('Row 1 · 2025/FY', { exact: true }).click();
   await view.getByText('20251231', { exact: true }).waitFor();
+  const earnings = { symbol: 'HK.00700', fiscal_year: 2026, period: 'Q4', currency_code: 'HKD',
+    publish_time: 1794790400000, publish_type: 'AFTER_HOURS', scheme: 'https://example.com/earnings/2026-q4',
+    highlights_content: 'Revenue expanded.\nMargins improved.', performance_insights: ['Revenue beat estimates', 'Margins improved'], indicators: [
+      { indicator_type: 'OPERATING_REVENUE', actual_value: '123.4500', actual_yoy: '12.345678901234567',
+        predict_value: '120.0000', predict_yoy: '10.2500', last_year_actual_value: '109.8700', surprise_diff: '3.4500',
+        surprise_pct: '2.875000000000000001', surprise_label: 'BEAT', is_only_predict: false }] };
+  await select({ status: 'OK', ledger_revision: 2, provenance: { source: 'PROVIDER', provider: 'earnings-card-fixture', operation: 'read.earnings-card' },
+    data: { at: 1800000000000, source: 'AUTHENTICATED_ADAPTER', rows: [earnings], decimals: [{}] } });
+  await view.getByText('Local file · read.earnings-card · origin unverified', { exact: true }).waitFor();
+  await view.locator('summary').filter({ hasText: 'HK.00700' }).click();
+  await view.getByText('Revenue beat estimates', { exact: true }).waitFor();
+  await view.getByRole('heading', { name: 'Indicators', exact: true }).locator('..').getByText('Row 1', { exact: true }).click();
+  await view.getByText(earnings.indicators[0].actual_yoy, { exact: true }).waitFor();
+  await view.getByText(earnings.indicators[0].surprise_pct, { exact: true }).waitFor();
+  const jpItem = { fy_end: 202603, period_type: 1, actual_value: '1,200.00', progress_rate: '80.125000000000000001',
+    initial_company_forecast: '1,000.00', latest_company_forecast: '1,150.00', analyst_consensus: '1,180.00' };
+  const jpProgress = { symbol: 'JP.7203', currency_code: 'JPY',
+    overview: { fy_end: 202603, ordinary_profit: '1,234.50', performance_rate: '75.123400000000000001', announcement_date: '2026-05-12' },
+    current_progress_rate: { fy_end: 202603, sales_progress_rate: '80.125000000000000001', op_progress_rate: '75.500000000000000001',
+      rp_progress_rate: '76.250000000000000001', np_progress_rate: '74.750000000000000001' },
+    sales_items: [jpItem], operating_profit_items: [], ordinary_profit_items: [], net_profit_items: [] };
+  await select({ status: 'OK', ledger_revision: 2, provenance: { source: 'PROVIDER', provider: 'jp-progress-fixture', operation: 'read.jp-performance-progress' },
+    data: { at: 1800000000000, source: 'AUTHENTICATED_ADAPTER', rows: [jpProgress], decimals: [{}] } });
+  await view.getByText('Local file · read.jp-performance-progress · origin unverified', { exact: true }).waitFor();
+  await view.locator('summary').filter({ hasText: 'JP.7203' }).click();
+  await view.getByText(jpProgress.overview.performance_rate, { exact: true }).waitFor();
+  await view.getByText(jpProgress.current_progress_rate.np_progress_rate, { exact: true }).waitFor();
+  const sales = view.getByRole('heading', { name: 'Sales items', exact: true }).locator('..');
+  await sales.getByText('Row 1', { exact: true }).click();
+  await sales.getByText(jpItem.progress_rate, { exact: true }).waitFor();
+  await sales.getByText(jpItem.actual_value, { exact: true }).waitFor();
+  const jpRevision = { symbol: 'JP.7203', currency_code: 'JPY', announcement_date: '2026-05-12', fy_end: 202603,
+    data_type: 'COMPANY_FORECAST', sales_value: '1,200.00', sales_revised_type: 'UP', op_value: '123.40', op_revised_type: 'UP',
+    rp_value: '120.00', rp_revised_type: 'NOT_REVISED', np_value: '80.00', np_revised_type: 'DOWN' };
+  await select({ status: 'OK', ledger_revision: 2, provenance: { source: 'PROVIDER', provider: 'jp-revision-fixture', operation: 'read.jp-performance-revised' },
+    data: { at: 1800000000000, source: 'AUTHENTICATED_ADAPTER', rows: [jpRevision], decimals: [{}] } });
+  await view.getByText('Local file · read.jp-performance-revised · origin unverified', { exact: true }).waitFor();
+  await view.locator('summary').filter({ hasText: 'JP.7203' }).click();
+  await view.getByText('COMPANY_FORECAST', { exact: true }).waitFor();
+  await view.getByText(jpRevision.sales_value, { exact: true }).waitFor();
+  await view.getByText(jpRevision.np_revised_type, { exact: true }).waitFor();
   const historyBase = { symbol: 'HK.00700', financial_type: 4, is_current: false, pub_trading_day: 1773763200000,
     pub_trading_day_str: '2026-03-18', pub_time: 1773838800, pub_time_str: '2026-03-18 21:00:00', pub_type: 2,
     predict_vola_ratio_newest: '3.3470', predict_vola_ratio_highest: '4.6640', predict_vola_val_newest: '18.4635',

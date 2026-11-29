@@ -2,7 +2,7 @@ import test from 'node:test';
 import { compareResearchTransports } from './research-mcp-fixture.mjs';
 import { companyResearchOperations, researchMapping } from '../runtime/moomoo-research.mjs';
 import { marketRestMapping, marketRestSpecs, requiresMarketRest } from '../runtime/moomoo-market-rest.mjs';
-import { marketRestRoutes, describeMoomooResearch, buildMoomooMarketRequest } from 'agentic-gateway/connectors/moomoo-market-rest';
+import { marketRestRoutes, describeMoomooResearch, buildMoomooMarketRequest, buildMoomooFinancialsArguments } from 'agentic-gateway/connectors/moomoo-market-rest';
 import { researchRestTools } from '../src/moomoo-research-tools.mjs';
 import assert from 'node:assert/strict';
 import { generateKeyPairSync, sign } from 'node:crypto';
@@ -463,6 +463,116 @@ test('revenue breakdown binds fiscal selectors, preserves nested exact decimals 
     await assert.rejects(researchRead(t, operation, bad, {}, zeroCalls), /INVALID_PARAMETER/);
   await assert.rejects(researchRead(t, operation, { ...inputs, financial_type: 2 }, { ret_code: 0, data }, zeroCalls, inputs), /SCOPE_DENIED/);
   await assert.rejects(researchRead(t, operation, inputs, { ret_code: 0, data, pagination: { has_more: true } }), /INCOMPLETE_PAGE/);
+});
+
+test('earnings cards are REST-only and sign bounded insights, indicators and exact percentage tokens', async t => {
+  const operation = 'read.earnings-card', spec = marketRestSpecs[operation], inputs = { symbol: 'HK.00700', currency_code: 'HKD' };
+  assert.equal(requiresMarketRest(operation, spec.tool), true);
+  assert.equal(Object.hasOwn(researchMapping.operations, operation), false);
+  assert.throws(() => buildMoomooFinancialsArguments(spec.tool, inputs), /INVALID_MAPPING/);
+  const indicator = { indicator_type: 'OPERATING_REVENUE', actual_value: '123.4500', actual_yoy: 12.345678901234567,
+    predict_value: '120.0000', predict_yoy: 10.25, last_year_actual_value: '109.8700',
+    surprise_diff: '3.4500', surprise_pct: 2.332673303408927, surprise_label: 'BEAT', is_only_predict: false };
+  const data = { fiscal_year: 2026, period: 'Q4', currency_code: 'HKD', publish_time: 1794790400000,
+    publish_type: 'AFTER_HOURS', scheme: 'https://example.com/earnings/2026-q4',
+    highlights_content: 'Revenue expanded while margins improved.\nGuidance remains unchanged.',
+    performance_insights: ['Revenue exceeded the company forecast.', 'Operating profit improved year over year.'],
+    indicators: [indicator] };
+  const result = await researchRead(t, operation, inputs, { ret_code: 0, data }, calls =>
+    assert.deepEqual(calls.map(call => call.url), ['https://webapi.moomoo.com/api/v1.0/quote/HK.00700/financials/earnings-card?currency_code=HKD']));
+  assert.deepEqual(result.rows, [{ symbol: inputs.symbol, ...data, indicators: [{ ...indicator,
+    actual_yoy: String(indicator.actual_yoy), predict_yoy: String(indicator.predict_yoy), surprise_pct: String(indicator.surprise_pct) }] }]);
+  assert.equal(result.rows[0].indicators[0].actual_yoy, String(indicator.actual_yoy));
+  assert.equal(result.rows[0].indicators[0].predict_yoy, String(indicator.predict_yoy));
+  assert.equal(result.rows[0].indicators[0].surprise_pct, String(indicator.surprise_pct));
+  assert.deepEqual(result.decimals, [{}]);
+  assert.equal(result.pagination, undefined);
+  const empty = await researchRead(t, operation, { symbol: inputs.symbol }, {
+    ret_code: 0, data: { ...data, performance_insights: [], indicators: [] } }, calls =>
+    assert.equal(calls[0].url, 'https://webapi.moomoo.com/api/v1.0/quote/HK.00700/financials/earnings-card'));
+  assert.deepEqual(empty.rows[0].performance_insights, []);
+  assert.deepEqual(empty.rows[0].indicators, []);
+  for (const [code, reason] of [[-3, 'INVALID_PARAMETER'], [-7, 'INVALID_SYMBOL'], [-10, 'NO_DATA'], [-2, 'PROVIDER_ERROR']])
+    await assert.rejects(researchRead(t, operation, inputs, { ret_code: code }), new RegExp(reason));
+  const zeroCalls = calls => assert.equal(calls.length, 0);
+  for (const bad of [{ symbol: 'hk.00700' }, { ...inputs, currency_code: 'hkd' },
+    { ...inputs, currency_code: 'X'.repeat(11) }, { ...inputs, account: 'private' }])
+    await assert.rejects(researchRead(t, operation, bad, {}, zeroCalls), /INVALID_PARAMETER/);
+  await assert.rejects(researchRead(t, operation, { ...inputs, currency_code: 'USD' }, { ret_code: 0, data }, zeroCalls, inputs), /SCOPE_DENIED/);
+  await assert.rejects(researchRead(t, operation, inputs, { ret_code: 0, data, pagination: { has_more: true } }), /INCOMPLETE_PAGE/);
+  for (const malformed of [
+    { ...data, indicators: [indicator, indicator] },
+    { ...data, indicators: [{ ...indicator, actual_yoy: 'NaN' }] },
+    { ...data, performance_insights: Array.from({ length: 101 }, () => 'insight') },
+  ]) await assert.rejects(researchRead(t, operation, inputs, { ret_code: 0, data: malformed }), /INVALID_PAGE|PRECISION_UNKNOWN/);
+});
+
+test('JP progress and revisions are REST-only and sign JP-bound aggregates without MCP mappings', async t => {
+  const jpSymbol = 'JP.7203', inputs = { symbol: jpSymbol };
+  const progressOperation = 'read.jp-performance-progress', revisedOperation = 'read.jp-performance-revised';
+  for (const operation of [progressOperation, revisedOperation]) {
+    const spec = marketRestSpecs[operation];
+    assert.equal(requiresMarketRest(operation, spec.tool), true);
+    assert.equal(Object.hasOwn(researchMapping.operations, operation), false);
+    assert.throws(() => buildMoomooFinancialsArguments(spec.tool, inputs), /INVALID_MAPPING/);
+  }
+  const item = (period, rate) => ({ fy_end: 202603, period_type: period, actual_value: '1,200.00', progress_rate: rate,
+    initial_company_forecast: '1,000.00', latest_company_forecast: '1,150.00', analyst_consensus: '1,180.00' });
+  const progress = { currency_code: 'JPY', overview: { fy_end: 202603, ordinary_profit: '1,234.50',
+    performance_rate: 75.12345678901234, announcement_date: '2026-05-12' },
+    current_progress_rate: { fy_end: 202603, sales_progress_rate: 80.125, op_progress_rate: 75.5,
+      rp_progress_rate: 76.25, np_progress_rate: 74.75 },
+    sales_items: [item(1, 80.125), item(2, 81.25)], operating_profit_items: [item(1, 75.5)],
+    ordinary_profit_items: [], net_profit_items: [] };
+  const progressResult = await researchRead(t, progressOperation, inputs, { ret_code: 0, data: progress }, calls =>
+    assert.deepEqual(calls.map(call => call.url), ['https://webapi.moomoo.com/api/v1.0/quote/JP.7203/financials/jp-performance-progress']));
+  const projectedProgress = { ...progress,
+    overview: { ...progress.overview, performance_rate: String(progress.overview.performance_rate) },
+    current_progress_rate: { ...progress.current_progress_rate,
+      sales_progress_rate: String(progress.current_progress_rate.sales_progress_rate),
+      op_progress_rate: String(progress.current_progress_rate.op_progress_rate),
+      rp_progress_rate: String(progress.current_progress_rate.rp_progress_rate),
+      np_progress_rate: String(progress.current_progress_rate.np_progress_rate) },
+    sales_items: progress.sales_items.map(row => ({ ...row, progress_rate: String(row.progress_rate) })),
+    operating_profit_items: progress.operating_profit_items.map(row => ({ ...row, progress_rate: String(row.progress_rate) })) };
+  assert.deepEqual(progressResult.rows, [{ symbol: jpSymbol, ...projectedProgress }]);
+  assert.equal(progressResult.rows[0].overview.performance_rate, String(progress.overview.performance_rate));
+  assert.equal(progressResult.rows[0].current_progress_rate.sales_progress_rate, '80.125');
+  assert.equal(progressResult.rows[0].sales_items[0].progress_rate, '80.125');
+  assert.deepEqual(progressResult.decimals, [{}]);
+  assert.equal(progressResult.pagination, undefined);
+  const revised = { currency_code: 'JPY', items: [
+    { announcement_date: '2026-05-12', fy_end: 202603, data_type: 'COMPANY_FORECAST', sales_value: '1,200.00',
+      sales_revised_type: 'UP', op_value: '123.40', op_revised_type: 'UP',
+      rp_value: '120.00', rp_revised_type: 'NOT_REVISED', np_value: '80.00', np_revised_type: 'DOWN' },
+    { announcement_date: '2026-02-10', fy_end: 202603, data_type: 'COMPANY_ACTUAL', sales_value: '1,180.00',
+      sales_revised_type: 'FIRST', op_value: '120.00', op_revised_type: 'FIRST',
+      rp_value: '118.00', rp_revised_type: 'FIRST', np_value: '79.00', np_revised_type: 'FIRST' }] };
+  const revisedResult = await researchRead(t, revisedOperation, inputs, { ret_code: 0, data: revised }, calls =>
+    assert.deepEqual(calls.map(call => call.url), ['https://webapi.moomoo.com/api/v1.0/quote/JP.7203/financials/jp-performance-revised']));
+  assert.deepEqual(revisedResult.rows, revised.items.map(row => ({ symbol: jpSymbol, currency_code: revised.currency_code, ...row })));
+  assert.deepEqual(revisedResult.decimals, [{}, {}]);
+  assert.equal(revisedResult.pagination, undefined);
+  assert.deepEqual((await researchRead(t, revisedOperation, inputs, { ret_code: 0,
+    data: { currency_code: 'JPY', items: [] } })).rows, []);
+  for (const operation of [progressOperation, revisedOperation]) {
+    for (const [code, reason] of [[-3, 'INVALID_PARAMETER'], [-7, 'INVALID_SYMBOL'], [-10, 'NO_DATA'], [-2, 'PROVIDER_ERROR']])
+      await assert.rejects(researchRead(t, operation, inputs, { ret_code: code }), new RegExp(reason));
+    const zeroCalls = calls => assert.equal(calls.length, 0);
+    for (const bad of [{ symbol: 'HK.00700' }, { symbol: 'jp.7203' }, { ...inputs, account: 'private' }])
+      await assert.rejects(researchRead(t, operation, bad, {}, zeroCalls), /INVALID_PARAMETER/);
+    await assert.rejects(researchRead(t, operation, inputs, { ret_code: 0, data: operation === progressOperation ? progress : revised,
+      pagination: { has_more: true } }), /INCOMPLETE_PAGE/);
+  }
+  const zeroCalls = calls => assert.equal(calls.length, 0);
+  await assert.rejects(researchRead(t, progressOperation, { symbol: 'JP.7204' }, { ret_code: 0, data: progress }, zeroCalls, inputs), /SCOPE_DENIED/);
+  for (const malformed of [
+    { ...progress, overview: [] },
+    { ...progress, overview: { ...progress.overview, fy_end: 10001 } },
+    { ...progress, sales_items: [progress.sales_items[0], progress.sales_items[0]] },
+  ]) await assert.rejects(researchRead(t, progressOperation, inputs, { ret_code: 0, data: malformed }), /INVALID_PAGE/);
+  await assert.rejects(researchRead(t, revisedOperation, inputs, { ret_code: 0,
+    data: { ...revised, items: [revised.items[0], revised.items[0]] } }), /INVALID_PAGE/);
 });
 
 test('rank reads return the provider cursor, refuse a repeated cursor and preserve an empty final page', async t => {
