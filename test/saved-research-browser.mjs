@@ -216,6 +216,21 @@ export async function verifySavedResearch(page, calendar) {
   await view.getByText('COMPANY_FORECAST', { exact: true }).waitFor();
   await view.getByText(jpRevision.sales_value, { exact: true }).waitFor();
   await view.getByText(jpRevision.np_revised_type, { exact: true }).waitFor();
+  const ownerPlateRows = [
+    { symbol: 'US.FUTU', name: '富途控股', sc_name: '富途控股', tc_name: '富途控股', plate_code: 'US.LIST2517',
+      plate_name: 'Popular Chinese Concept Stocks', plate_sc_name: '热门中概股', plate_tc_name: '熱門中概股', plate_type: 'CONCEPT' },
+    { symbol: 'US.FUTU', name: '富途控股', plate_code: 'US.LIST2260', plate_name: '资本市场', plate_type: 'INDUSTRY' },
+  ];
+  await select({ status: 'OK', ledger_revision: 2,
+    provenance: { source: 'PROVIDER', provider: 'owner-plate-fixture', operation: 'read.owner-plate' },
+    data: { at: 1800000000000, source: 'AUTHENTICATED_ADAPTER', rows: ownerPlateRows, decimals: [{}, {}] } });
+  await view.getByText('Local file · read.owner-plate · origin unverified', { exact: true }).waitFor();
+  await view.getByText('Rows 1–2 of 2', { exact: true }).waitFor();
+  const ownerPlateItems = view.locator('summary').filter({ hasText: 'US.FUTU' });
+  await ownerPlateItems.nth(0).click();
+  await ownerPlateItems.nth(1).click();
+  for (const value of [ownerPlateRows[0].plate_tc_name, ownerPlateRows[0].plate_name,
+    ownerPlateRows[1].plate_code, ownerPlateRows[1].plate_type]) await view.getByText(value, { exact: true }).waitFor();
   const historyBase = { symbol: 'HK.00700', financial_type: 4, is_current: false, pub_trading_day: 1773763200000,
     pub_trading_day_str: '2026-03-18', pub_time: 1773838800, pub_time_str: '2026-03-18 21:00:00', pub_type: 2,
     predict_vola_ratio_newest: '3.3470', predict_vola_ratio_highest: '4.6640', predict_vola_val_newest: '18.4635',

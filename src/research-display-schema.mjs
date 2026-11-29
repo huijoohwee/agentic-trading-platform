@@ -1,6 +1,6 @@
 import { researchMapping } from '../runtime/moomoo-research.mjs';
 import { marketRestSpecs } from '../runtime/moomoo-market-rest.mjs';
-import { describeMoomooArk, describeMoomooIpo, describeMoomooRanking, describeMoomooResearch } from 'agentic-gateway/connectors/moomoo-market-rest';
+import { describeMoomooArk, describeMoomooIpo, describeMoomooOwnerPlate, describeMoomooRanking, describeMoomooResearch } from 'agentic-gateway/connectors/moomoo-market-rest';
 import { arkTools, rankingTools, regionalIpoTools, researchRestTools } from './moomoo-research-tools.mjs';
 import { researchRouteUnits } from './provider-coverage.mjs';
 
@@ -35,6 +35,10 @@ function researchRestColumns(tool) {
     ...(spec.decimal_text?.length && { decimalText: spec.decimal_text }),
     ...(spec.pagination && { paged: true, cursorLimit: spec.cursor_limit,
       optionalTotal: spec.optional_total !== false }) };
+}
+function ownerPlateColumns() {
+  const spec = describeMoomooOwnerPlate();
+  return { columns: Object.keys(spec.fields), optional: spec.optional, text: spec.text, rowLimit: spec.series_limit };
 }
 function arkFields(names, descriptor, optional = []) {
   const dates = descriptor.date.filter(name => names.includes(name));
@@ -153,6 +157,7 @@ const marketColumns = {
   'read.financial-estimates': { columns: ['symbol', 'period_type', 'currency', 'historical_estimates', 'future_estimates'],
     text: ['symbol', 'period_type', 'currency'], rowLimit: 1,
     nested: { historical_estimates: estimateDisplayRow, future_estimates: estimateDisplayRow } },
+  'read.owner-plate': ownerPlateColumns(),
   'read.earnings-card': { columns: ['symbol', 'fiscal_year', 'period', 'currency_code', 'publish_time', 'publish_type',
       'scheme', 'highlights_content', 'performance_insights', 'indicators'], rowLimit: 1,
     integers: ['fiscal_year', 'publish_time'],

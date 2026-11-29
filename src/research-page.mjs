@@ -24,7 +24,8 @@ function projectRow(source, schema, precise = {}) {
   check(object(source) && object(precise));
   const row = {};
   const optional = (schema.optional ?? []).filter(key => Object.hasOwn(source, key));
-  for (const key of [...schema.columns, ...optional]) {
+  const optionalColumns = new Set(schema.optional ?? []);
+  for (const key of [...schema.columns.filter(key => !optionalColumns.has(key)), ...optional]) {
     check(Object.hasOwn(source, key));
     const value = source[key];
     check(value !== null || schema.nullable?.includes(key) || optional.includes(key));
@@ -146,6 +147,22 @@ function validateRevenueBreakdownRow(row, symbol) {
     check(Number.isSafeInteger(period.date) && period.date >= 0 && period.date <= 99999999999, 'Invalid revenue period date.');
     check(revenueFinancialTypes.has(period.financial_type), 'Invalid revenue financial type.');
     check(revenueText(period.period_text, 64), 'Invalid revenue period text.');
+  }
+}
+
+const ownerPlateTypes = new Set(['INDUSTRY', 'CONCEPT', 'OTHER']);
+const ownerPlateOptional = ['sc_name', 'tc_name', 'plate_sc_name', 'plate_tc_name'];
+function validateOwnerPlate(rows, symbol) {
+  check(rows.length <= 600, 'Too many saved owner-plate rows.');
+  for (const row of rows) {
+    check(object(row), 'Invalid saved owner-plate row.');
+    check(typeof row.symbol === 'string' && row.symbol.length <= 32 && /^[A-Z0-9_]+\.[A-Za-z0-9_.-]+$/.test(row.symbol) &&
+      row.symbol === (symbol ?? row.symbol), 'A saved owner-plate row has the wrong symbol.');
+    for (const key of ['name', 'plate_code', 'plate_name'])
+      check(typeof row[key] === 'string', 'Invalid owner-plate field.');
+    for (const key of ownerPlateOptional) if (Object.hasOwn(row, key))
+      check(typeof row[key] === 'string', 'Invalid owner-plate translation.');
+    check(ownerPlateTypes.has(row.plate_type), 'Invalid owner-plate type.');
   }
 }
 
@@ -466,6 +483,7 @@ export async function readResearchPage(file) {
   }
   if (operation === 'read.revenue-breakdown') rows.forEach(row => validateRevenueBreakdownRow(row, symbol));
   if (operation === 'read.financial-estimates') validateFinancialEstimates(rows, symbol);
+  if (operation === 'read.owner-plate') validateOwnerPlate(rows, symbol);
   if (operation === 'read.earnings-card') validateEarningsCard(rows, symbol);
   if (operation === 'read.jp-performance-progress') validateJpPerformanceProgress(rows, symbol);
   if (operation === 'read.jp-performance-revised') validateJpPerformanceRevised(rows, symbol);

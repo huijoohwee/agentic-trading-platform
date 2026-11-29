@@ -248,6 +248,7 @@ export const researchMcpMapping = {
 
 export function researchToolArguments(operation, inputs) {
   const spec = researchMapping.operations[operation];
+  requireThat(spec && Object.hasOwn(allResearchTools, operation), 'INVALID_MAPPING');
   const parameters = marketReadParameters(spec, inputs, true);
   if (spec.symbol_path) parameters.symbol = marketReadSymbol(spec, inputs);
   const fields = publishedFields.get(allResearchTools[operation]).params;

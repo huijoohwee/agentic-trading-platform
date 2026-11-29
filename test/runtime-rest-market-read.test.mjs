@@ -1,6 +1,6 @@
 import test from 'node:test';
 import { compareResearchTransports } from './research-mcp-fixture.mjs';
-import { companyResearchOperations, researchMapping } from '../runtime/moomoo-research.mjs';
+import { companyResearchOperations, researchMapping, researchMcpMapping, researchToolArguments } from '../runtime/moomoo-research.mjs';
 import { marketRestMapping, marketRestSpecs, requiresMarketRest } from '../runtime/moomoo-market-rest.mjs';
 import { marketRestRoutes, describeMoomooResearch, buildMoomooMarketRequest, buildMoomooFinancialsArguments } from 'agentic-gateway/connectors/moomoo-market-rest';
 import { researchRestTools } from '../src/moomoo-research-tools.mjs';
@@ -232,6 +232,39 @@ test('analyst consensus binds the symbol, preserves the rating scale, ratios, pr
   await assert.rejects(researchRead(t, 'read.analyst-consensus', inputs, { ret_code: -9 }), /PERMISSION_DENIED/);
   await assert.rejects(researchRead(t, 'read.analyst-consensus', { symbol: 'no symbol' }, {},
     calls => assert.equal(calls.length, 0)), /INVALID_PARAMETER/);
+});
+
+test('owner plate is REST-only, binds one symbol and preserves sector names, plate identity, type and optional translations', async t => {
+  const operation = 'read.owner-plate', spec = marketRestSpecs[operation], inputs = { symbol: 'HK.00700' };
+  assert.equal(requiresMarketRest(operation, spec.tool), true);
+  assert.equal(Object.hasOwn(researchMapping.operations, operation), false);
+  assert.equal(Object.hasOwn(researchMcpMapping.operations, operation), false);
+  assert.throws(() => researchToolArguments(operation, inputs), /INVALID_MAPPING/);
+  const mcpMapping = { ...marketRestMapping, protocol: '2025-11-25' };
+  const mcpProvider = { ...definition, mapping: mcpMapping, mapping_digest: sha(mcpMapping),
+    transport: { kind: 'MCP', origin: 'https://webapi.moomoo.com/mcp', protocol: mcpMapping.protocol } };
+  assert.throws(() => createMcpMarketReadAdapter({ provider: mcpProvider, token: 'fixture-token-000000', mapping: mcpMapping,
+    attestation, scope, candidate, now }), /INVALID_MAPPING/);
+  const sector = { name: '富途控股', sc_name: '富途控股', tc_name: '富途控股', plate_code: 'US.LIST2517',
+    plate_name: 'Popular Chinese Concept Stocks', plate_sc_name: '热门中概股', plate_tc_name: '熱門中概股', plate_type: 'CONCEPT' };
+  const result = await researchRead(t, operation, inputs, { ret_code: 0, data: { sectors: [sector] } }, calls =>
+    assert.deepEqual(calls.map(call => call.url), ['https://webapi.moomoo.com/api/v1.0/quote/HK.00700/owner-plate']));
+  assert.deepEqual(result.rows, [{ symbol: inputs.symbol, ...sector }]);
+  assert.deepEqual(result.decimals, [{}]);
+  assert.equal(result.pagination, undefined);
+  const minimal = { name: '富途控股', plate_code: 'US.LIST2260', plate_name: '资本市场', plate_type: 'INDUSTRY' };
+  assert.deepEqual((await researchRead(t, operation, inputs, { ret_code: 0, data: { sectors: [minimal] } })).rows,
+    [{ symbol: inputs.symbol, ...minimal }]);
+  assert.deepEqual((await researchRead(t, operation, inputs, { ret_code: 0, data: { sectors: [] } })).rows, []);
+  for (const [code, reason] of [[-3, 'INVALID_PARAMETER'], [-7, 'INVALID_SYMBOL'], [-4, 'PROVIDER_ERROR']])
+    await assert.rejects(researchRead(t, operation, inputs, { ret_code: code }), new RegExp(reason));
+  for (const data of [{ sectors: null }, { sectors: [{ ...minimal, plate_type: 'INDUSTRY ' }] },
+    { sectors: [{ ...minimal, sc_name: null }] }, { sectors: Array.from({ length: 601 }, () => minimal) }])
+    await assert.rejects(researchRead(t, operation, inputs, { ret_code: 0, data }), /INVALID_PAGE/);
+  await assert.rejects(researchRead(t, operation, { symbol: 'hk.00700' }, {}, calls => assert.equal(calls.length, 0)),
+    /INVALID_PARAMETER/);
+  await assert.rejects(researchRead(t, operation, { ...inputs, limit: 1 }, {}, calls => assert.equal(calls.length, 0)),
+    /INVALID_PARAMETER/);
 });
 
 test('stock splits bind the symbol, preserve exact par value and share decimals, reform type and date clocks, and propagate provider errors', async t => {

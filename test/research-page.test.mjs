@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { marketPage, marketRestSpecs } from '../runtime/moomoo-market-rest.mjs';
 import { researchMapping } from '../runtime/moomoo-research.mjs';
-import { marketRestRoutes, describeMoomooArk, describeMoomooResearch, describeMoomooCorporateActions } from 'agentic-gateway/connectors/moomoo-market-rest';
+import { marketRestRoutes, describeMoomooArk, describeMoomooOwnerPlate, describeMoomooResearch, describeMoomooCorporateActions } from 'agentic-gateway/connectors/moomoo-market-rest';
 import { arkTools, researchRestTools } from '../src/moomoo-research-tools.mjs';
 import { captureCalendarFixture } from '../scripts/export-calendar-fixture.mjs';
 import { researchDisplaySchema } from '../src/research-display-schema.mjs';
@@ -313,6 +313,34 @@ test('saved revenue breakdown preserves nested exact decimals, fiscal selectors 
     { ...row, screen_date_list: [{ ...row.screen_date_list[0], period_text: 'P\n' }] },
   ]) await assert.rejects(open(invalid), /invalid research result|revenue/i);
   await assert.rejects(readResearchPage(gateway(operation, [row, row], [{}, {}])), /invalid research result/i);
+});
+
+test('saved owner plate follows the Gateway descriptor, binds one symbol and accepts optional translations and empty sectors', async () => {
+  const operation = 'read.owner-plate', schema = researchDisplaySchema[operation], descriptor = describeMoomooOwnerPlate();
+  assert.equal(marketRestSpecs[operation].method + ' ' + marketRestSpecs[operation].path, marketRestRoutes[marketRestSpecs[operation].tool]);
+  assert.deepEqual(schema.columns, Object.keys(descriptor.fields));
+  assert.deepEqual(schema.optional, ['sc_name', 'tc_name', 'plate_sc_name', 'plate_tc_name']);
+  assert.deepEqual(schema.text, descriptor.text);
+  assert.equal(schema.rowLimit, 600);
+  const symbol = 'HK.00700';
+  const row = { symbol, name: '富途控股', sc_name: '富途控股', tc_name: '富途控股', plate_code: 'US.LIST2517',
+    plate_name: 'Popular Chinese Concept Stocks', plate_sc_name: '热门中概股', plate_tc_name: '熱門中概股', plate_type: 'CONCEPT' };
+  const open = (rows, binding = symbol) => readResearchPage(gateway(operation, rows, rows.map(() => ({})),
+    binding === undefined ? {} : { market: { symbol: binding } }));
+  const page = await open([row]);
+  assert.deepEqual(page.rows, [row]);
+  assert.equal(page.symbol, symbol);
+  assert.equal(page.pagination, null);
+  assert.match(page.units, /optional simplified and traditional Chinese translations/);
+  const minimal = { symbol, name: '富途控股', plate_code: 'US.LIST2260', plate_name: '资本市场', plate_type: 'INDUSTRY' };
+  assert.deepEqual((await open([minimal])).rows, [minimal]);
+  assert.deepEqual((await open([])).rows, []);
+  for (const invalid of [
+    { ...row, symbol: 'US.AAPL' }, { ...row, symbol: 'hk.00700' }, { ...row, plate_type: 'industry' },
+    { ...row, name: 1 }, { ...row, plate_code: null }, { ...row, plate_name: undefined },
+    { ...row, sc_name: null }, { ...row, tc_name: 1 }, { ...row, plate_sc_name: {} }, { ...row, plate_tc_name: [] },
+  ]) await assert.rejects(open([invalid]), /invalid research result|owner-plate/i);
+  await assert.rejects(open(Array.from({ length: 601 }, () => row)), /invalid research result/i);
 });
 
 test('saved financial estimates preserve separate historical and future periods, exact decimals and semantic bounds', async () => {
