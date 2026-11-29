@@ -117,7 +117,15 @@ test('pinned route inventory reconciles aliases, transport-specific evidence and
     assert.match(route.units, /Documented fields:/, operation);
     assert.equal(route.evidence, 'Signed local market REST fixture', operation);
   }
-  assert.equal(on('MCP').filter(row => row.status === 'mapped').length, 31);
+  assert.equal(on('MCP').filter(row => row.status === 'mapped').length, 32);
+  for (const [transport, label] of [['REST', 'GET /api/v1.0/quote/{symbol}/research/analyst-consensus'], ['MCP', 'quote_research_analyst_consensus']]) {
+    const consensus = on(transport).find(row => row.label === label);
+    assert.equal(consensus.status, 'mapped', transport);
+    assert.equal(consensus.scope, 'quote:read', transport);
+    assert.match(consensus.units, /seconds-level update clock/, transport);
+  }
+  assert.equal(on('MCP').find(row => row.label === 'quote_research_analyst_consensus').evidence, 'Signed local analyst-consensus MCP fixture');
+  assert.equal(on('REST').find(row => row.label === 'GET /api/v1.0/quote/{symbol}/research/analyst-consensus').evidence, 'Signed local market REST fixture');
   const dual = on('MCP').filter(row => row.evidence === 'Signed local MCP research fixture');
   assert.equal(dual.length, Object.keys(researchTools).length);
   for (const row of dual) {

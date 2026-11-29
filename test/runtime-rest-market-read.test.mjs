@@ -210,6 +210,29 @@ test('intraday flow binds the symbol and session, preserving signed amounts and 
     calls => assert.equal(calls.length, 0)), /INVALID_PARAMETER/);
 });
 
+test('analyst consensus binds the symbol, preserves the rating scale, ratios, prices and seconds clock, and propagates provider errors', async t => {
+  const inputs = { symbol: 'HK.00700' };
+  const data = { rating: 5, total: 44, strong_buy: '0.5000', buy: '0.2500', hold: '0.1500', underperform: '0.0500',
+    sell: '0.0500', average: '9007199254740993.1000', highest: '20.0000', lowest: '8.0000',
+    num_of_target_analysts: 38, update_time: 1780194341, update_time_str: '2026-05-31' };
+  const result = await researchRead(t, 'read.analyst-consensus', inputs, { ret_code: 0, data },
+    calls => assert.deepEqual(calls.map(c => c.url), ['https://webapi.moomoo.com/api/v1.0/quote/HK.00700/research/analyst-consensus']));
+  assert.equal(result.rows.length, 1);
+  assert.equal(result.rows[0].symbol, 'HK.00700');
+  assert.equal(result.rows[0].rating, 5);
+  assert.equal(result.rows[0].total, 44);
+  assert.equal(result.rows[0].strong_buy, '0.5000');
+  assert.equal(result.rows[0].average, '9007199254740993.1000');
+  assert.equal(result.rows[0].num_of_target_analysts, 38);
+  assert.equal(result.rows[0].update_time, 1780194341);
+  assert.equal(result.rows[0].update_time_str, '2026-05-31');
+  assert.equal(result.pagination, undefined);
+  await assert.rejects(researchRead(t, 'read.analyst-consensus', inputs, { ret_code: -10 }), /NO_DATA/);
+  await assert.rejects(researchRead(t, 'read.analyst-consensus', inputs, { ret_code: -9 }), /PERMISSION_DENIED/);
+  await assert.rejects(researchRead(t, 'read.analyst-consensus', { symbol: 'no symbol' }, {},
+    calls => assert.equal(calls.length, 0)), /INVALID_PARAMETER/);
+});
+
 test('rank reads return the provider cursor, refuse a repeated cursor and preserve an empty final page', async t => {
   const row = { code: 'HK.00700', name: 'Fixture' };
   for (const field of researchMapping.operations['read.rank'].numeric) row[field] = '1.200';

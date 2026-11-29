@@ -1,6 +1,6 @@
 import { STOCK_SCREEN_TOOL, buildMoomooStockScreen, projectMoomooStockScreen } from 'agentic-gateway/connectors/moomoo-stock-screen';
 import { rankingTools, regionalIpoTools } from '../src/moomoo-research-tools.mjs';
-import { requiresMarketRest, marketRestSpecs, sessionMcpSpecs, isSessionMcp, verifySessionMcp, sessionMcpArguments, capitalMcpSpecs, isCapitalMcp, verifyCapitalMcp, capitalMcpArguments, marketPage } from './moomoo-market-rest.mjs';
+import { requiresMarketRest, marketRestSpecs, sessionMcpSpecs, isSessionMcp, verifySessionMcp, sessionMcpArguments, capitalMcpSpecs, isCapitalMcp, verifyCapitalMcp, capitalMcpArguments, consensusMcpSpecs, isConsensusMcp, verifyConsensusMcp, consensusMcpArguments, marketPage } from './moomoo-market-rest.mjs';
 import { createPrivateKey, sign } from 'node:crypto';
 import { accountOperation, historyOperation, simulatorOperation, verifySimulatorMcpSpec, verifySimulatorDescriptor,
   validateSimulatorRead, simulatorMcpArguments, selectedSimulatorAccount, simulatorPage, historyPagination } from './moomoo-simulator-read.mjs';
@@ -46,6 +46,7 @@ export function createMcpMarketReadAdapter({ provider, token, mapping, attestati
   for (const [operation, spec] of Object.entries(mapping.operations)) {
     requireThat(!requiresMarketRest(operation, spec.tool), 'INVALID_MAPPING');
     if (isCapitalMcp(operation, spec)) { verifyCapitalMcp(operation, spec); continue; }
+    if (isConsensusMcp(operation, spec)) { verifyConsensusMcp(operation, spec); continue; }
     if (isSessionMcp(operation, spec)) { verifySessionMcp(operation, spec); continue; }
     if (simulatorOperation(operation) || spec.tool?.startsWith('sim_trade_') || spec.profile === 'moomoo-simulator-mcp-read/v1') {
       verifySimulatorMcpSpec(operation, spec, endpoint);
@@ -134,6 +135,7 @@ export function createMcpMarketReadAdapter({ provider, token, mapping, attestati
       }
       if (Object.hasOwn(sessionMcpSpecs, operation)) sessionMcpArguments(mapping.operations[operation], inputs, allowed);
       if (Object.hasOwn(capitalMcpSpecs, operation)) capitalMcpArguments(mapping.operations[operation], inputs, allowed);
+      if (Object.hasOwn(consensusMcpSpecs, operation)) consensusMcpArguments(mapping.operations[operation], inputs, allowed);
       if (mapping.operations[operation]?.profile === researchGetProfile) researchArguments(operation, inputs, allowed);
     },
     async open({ grant: admitted, operation, inputs = {}, signal, beforeCall: revalidate }) {
@@ -173,6 +175,7 @@ export function createMcpMarketReadAdapter({ provider, token, mapping, attestati
       const privateRead = simulatorOperation(operation);
       const sessionRead = Object.hasOwn(sessionMcpSpecs, operation);
       const capitalRead = Object.hasOwn(capitalMcpSpecs, operation);
+      const consensusRead = Object.hasOwn(consensusMcpSpecs, operation);
       const research = spec.profile === researchGetProfile;
       if (screen || allowed.inputs_digest !== undefined) requireThat(allowed.inputs_digest === sha(request), 'SCOPE_DENIED');
       let parameters;
@@ -184,6 +187,8 @@ export function createMcpMarketReadAdapter({ provider, token, mapping, attestati
         parameters = sessionMcpArguments(spec, request, allowed);
       } else if (capitalRead) {
         parameters = capitalMcpArguments(spec, request, allowed);
+      } else if (consensusRead) {
+        parameters = consensusMcpArguments(spec, request, allowed);
       } else if (screen) {
         requireThat(allowed.name === STOCK_SCREEN_TOOL, 'SCHEMA_DRIFT');
         parameters = buildMoomooStockScreen(request);
@@ -198,7 +203,7 @@ export function createMcpMarketReadAdapter({ provider, token, mapping, attestati
         }
       }
       const { source, response } = await callTool(allowed.name, parameters, signal);
-      const raw = privateRead || screen || research || sessionRead || capitalRead ? undefined : ownPath(source, spec.rows_path);
+      const raw = privateRead || screen || research || sessionRead || capitalRead || consensusRead ? undefined : ownPath(source, spec.rows_path);
       let rows, decimals = [], metadata = {};
       if (privateRead) {
         const body = providerFields(source);
@@ -206,7 +211,7 @@ export function createMcpMarketReadAdapter({ provider, token, mapping, attestati
         decimals = rows.map(() => ({}));
         metadata.account = operation === accountOperation ? rows[0] : selected;
         if (operation === historyOperation) metadata.pagination = historyPagination(body, request, binding);
-      } else if (capitalRead) {
+      } else if (capitalRead || consensusRead) {
         ({ rows, decimals, ...metadata } = marketPage(spec, request, JSON.stringify(providerFields(source))));
       } else if (sessionRead) {
         ({ rows, decimals } = marketPage(spec, request, JSON.stringify(providerFields(source))));

@@ -86,6 +86,15 @@ export async function verifySavedResearch(page, calendar) {
   await view.getByText('HK.00700', { exact: true }).click();
   await view.getByText(dist.capital_in_super, { exact: true }).waitFor();
   await view.getByText(String(dist.update_time), { exact: true }).waitFor();
+  const consensus = { symbol: 'HK.00700', rating: 5, total: 44, strong_buy: '0.5000', buy: '0.2500', hold: '0.1500',
+    underperform: '0.0500', sell: '0.0500', average: '9007199254740993.1000', highest: '20.0000', lowest: '8.0000',
+    num_of_target_analysts: 38, update_time: 1780194341, update_time_str: '2026-05-31' };
+  await select({ status: 'OK', ledger_revision: 2, provenance: { source: 'PROVIDER', provider: 'consensus-fixture', operation: 'read.analyst-consensus' },
+    data: { at: 1800000000000, source: 'AUTHENTICATED_ADAPTER', rows: [consensus], decimals: [{}] } });
+  await view.getByText('HK.00700', { exact: true }).click();
+  await view.getByText(consensus.average, { exact: true }).waitFor();
+  await view.getByText(String(consensus.update_time), { exact: true }).waitFor();
+  await view.getByText(consensus.update_time_str, { exact: true }).waitFor();
   const rows = Array.from({ length: 11 }, (_, i) => ({ symbol: 'HK.' + i, name: 'Example ' + i,
     factors: [{ factor: 'market_cap', raw: '9007199254740993', value: '9007199254740.993' }] }));
   const result = { status: 'OK', ledger_revision: 2, provenance: { source: 'PROVIDER', provider: 'screen-fixture', operation: 'read.stock-screen' },
