@@ -1,3 +1,4 @@
+import { previewRevisionHeaders } from 'agentic-os/dev-release';
 import ownerRevisions from './owner-revisions.json' with { type: 'json' };
 import { observerEnvironment } from './observer-server.mjs';
 import { serveAssets } from './local-server.mjs';
@@ -16,10 +17,12 @@ export async function serve(
   port = 4181,
   { runtimeApi, observerConfig, practiceDirectory = join(root, '.runtime-private', 'desk') } = {}
 ) {
+  const revisionHeaders = previewRevisionHeaders(root);
   const { LOCAL_FIRST_DEV_CSP, LOCAL_FIRST_CSP } = await loadCommercePolicies();
   const { assets } = await assemble({ devDocumentPolicy: LOCAL_FIRST_DEV_CSP });
   return serveAssets(port, {
     assets,
+    revisionHeaders,
     documentPolicy: LOCAL_FIRST_DEV_CSP,
     resourcePolicy: LOCAL_FIRST_CSP,
     practiceDirectory,
