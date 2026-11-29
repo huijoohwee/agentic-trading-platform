@@ -3,6 +3,16 @@ import { researchDisplaySchema } from './research-display-schema.mjs';
 
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const decimal = /^-?\d+(?:\.\d+)?(?:e[+-]?\d+)?$/i;
+const buybackCommon = ['symbol', 'end_date', 'end_date_str', 'share_type', 'buy_back_sum', 'buy_back_money', 'percentage'];
+const buybackHk = ['publ_date', 'publ_date_str', 'currency', 'cumulative_sum', 'high_price', 'low_price', 'cumulative_percentage'];
+const buybackA = ['change_reg_date', 'change_reg_date_str', 'change_date', 'change_date_str', 'advance_date', 'advance_date_str',
+  'meet_pass_date', 'meet_pass_date_str', 'start_date', 'start_date_str', 'pay_date', 'pay_date_str', 'event_proce_desc',
+  'seller', 'buy_back_mode', 'volume_floor', 'volume_ceiling', 'value_floor', 'value_ceiling', 'price_floor', 'price_ceiling'];
+const buybackHkDates = ['publ_date', 'end_date'];
+const buybackADates = ['change_reg_date', 'change_date', 'advance_date', 'meet_pass_date', 'start_date', 'end_date', 'pay_date'];
+const buybackQuantities = ['buy_back_sum', 'cumulative_sum', 'volume_floor', 'volume_ceiling'];
+const buybackAmounts = ['buy_back_money', 'percentage', 'high_price', 'low_price', 'cumulative_percentage',
+  'value_floor', 'value_ceiling', 'price_floor', 'price_ceiling'];
 function check(ok, message = 'The file contains an invalid research result.') {
   if (!ok) throw Error(message);
 }
@@ -44,6 +54,27 @@ function projectRow(source, schema, precise = {}) {
   return row;
 }
 
+function validateBuybackRow(row) {
+  const hk = buybackHk.some(key => Object.hasOwn(row, key));
+  const a = buybackA.some(key => Object.hasOwn(row, key));
+  check(hk !== a, 'A saved buyback row must have exactly one market shape.');
+  const shape = hk ? buybackHk : buybackA, other = hk ? buybackA : buybackHk;
+  check([...buybackCommon, ...shape].every(key => Object.hasOwn(row, key)), 'A saved buyback row is incomplete.');
+  check(other.every(key => !Object.hasOwn(row, key)), 'A saved buyback row mixes market shapes.');
+  for (const key of hk ? buybackHkDates : buybackADates) {
+    check(Number.isSafeInteger(row[key]) && row[key] >= 0 && row[key] <= 8.64e15, 'Invalid buyback millisecond clock.');
+    const text = row[key + '_str'];
+    check(typeof text === 'string' && /^\d{4}-\d\d-\d\d$/.test(text));
+    const millis = Date.parse(text + 'T00:00:00Z');
+    check(Number.isFinite(millis) && new Date(millis).toISOString().slice(0, 10) === text, 'Invalid buyback market date.');
+  }
+  for (const key of buybackQuantities) if (Object.hasOwn(row, key))
+    check(Number.isSafeInteger(row[key]) && row[key] >= 0, 'Invalid buyback quantity.');
+  for (const key of buybackAmounts) if (Object.hasOwn(row, key))
+    check(typeof row[key] === 'string' && row[key].length <= 96 && decimal.test(row[key]) && Number.isFinite(Number(row[key])),
+      'Invalid buyback decimal.');
+}
+
 function pagination(page, required, operation, rows) {
   if (page === undefined && !required) return null;
   check(object(page) && typeof page.completed === 'boolean');
@@ -75,6 +106,11 @@ function pagination(page, required, operation, rows) {
     check(page.completed || rows.length > 0);
     check(time === null || rows.every(row => time <= row.time_ms));
     return { completed: page.completed, cursor: page.next_cursor, total: null, token, nextTime: time };
+  }
+  if (operation === 'read.stock-buybacks') {
+    check(Object.hasOwn(page, 'next_page_token'));
+    check(page.completed ? page.next_page_token === null : page.next_page_token === page.next_cursor && rows.length > 0,
+      'Invalid buyback continuation.');
   }
   return { completed: page.completed, cursor: page.next_cursor, total: page.total ?? null };
 }
@@ -121,6 +157,7 @@ export async function readResearchPage(file) {
   const symbol = data.market?.symbol;
   check(symbol == null || typeof symbol === 'string' && symbol.length <= 128);
   const rows = data.rows.map((row, i) => projectRow(row, schema, data.decimals?.[i]));
+  if (operation === 'read.stock-buybacks') rows.forEach(validateBuybackRow);
   if (operation === 'read.economic-calendar') check(rows.every(row =>
     row.star >= 0 && row.star <= 5 && row.timestamp >= 0 && row.timestamp <= 8.64e12 &&
     (typeof row.item_type === 'string' || Number.isSafeInteger(row.item_type) && row.item_type >= 0)));

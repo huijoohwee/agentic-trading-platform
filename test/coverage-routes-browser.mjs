@@ -76,8 +76,24 @@ export async function verifyRouteViews(page) {
   }
   await family.getByRole('button', { name: 'Next', exact: true }).click();
   await family.getByRole('button', { name: 'Next', exact: true }).click();
-  await family.getByText('25–30 of 30', { exact: true }).waitFor();
-  const ark = family.getByRole('row').filter({ hasText: 'ARK market research' }).getByRole('cell').nth(3);
+  await family.getByText('25–31 of 31', { exact: true }).waitFor();
+  await family.getByRole('button', { name: 'Search families' }).click();
+  const familySearch = family.getByRole('searchbox', { name: 'Feature family', exact: true });
+  await familySearch.fill('Stock buybacks');
+  await family.getByText('1–1 of 1', { exact: true }).waitFor();
+  const buybackRow = family.getByRole('row').filter({ hasText: 'Stock buybacks' });
+  await buybackRow.waitFor();
+  const buybacks = buybackRow.getByRole('cell').nth(3);
+  await buybacks.locator('code').first().waitFor();
+  assert.deepEqual(await buybacks.locator('code').allTextContents(), ['read.stock-buybacks']);
+  await buybacks.click();
+  assert.deepEqual(await family.getByRole('region', { name: 'Selected family evidence' }).locator('dd code').allTextContents(), ['read.stock-buybacks']);
+  await familySearch.fill('ARK market research');
+  await family.getByText('1–1 of 1', { exact: true }).waitFor();
+  const arkRow = family.getByRole('row').filter({ hasText: 'ARK market research' });
+  await arkRow.waitFor();
+  const ark = arkRow.getByRole('cell').nth(3);
+  await ark.locator('code').first().waitFor();
   assert.deepEqual(await ark.locator('code').allTextContents(), providerCoverage.find(entry => entry.id === 'ark-market-research').operations);
   await routes.getByText('1–12 of 389', { exact: true }).waitFor();
   await routes.getByRole('button', { name: 'Next', exact: true }).click();

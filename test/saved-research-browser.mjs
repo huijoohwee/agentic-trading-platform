@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 
 export async function verifySavedResearch(page, calendar) {
+  await page.locator('#provider-desk > h2').scrollIntoViewIfNeeded();
   const view = page.locator('#research-page-inspector');
+  await view.waitFor();
   await view.locator(':scope > summary').click();
   const file = view.getByLabel('Research result JSON file');
   await view.getByRole('button', { name: 'Open example calendar' }).click();
@@ -106,6 +108,32 @@ export async function verifySavedResearch(page, calendar) {
   await view.getByText(splits.shares_after_effect, { exact: true }).waitFor();
   await view.getByText(splits.new_par_value, { exact: true }).waitFor();
   await view.getByText(splits.ex_date_str, { exact: true }).waitFor();
+  const buybacks = [
+    { symbol: 'HK.00700', publ_date: 1767225600000, publ_date_str: '2026-01-01', end_date: 1769904000000,
+      end_date_str: '2026-02-01', currency: 'HKD', share_type: 'Ordinary Shares', buy_back_sum: 1200, cumulative_sum: 3400,
+      buy_back_money: '123456789.1000', percentage: '0.123400', high_price: '345.6700', low_price: '320.0100', cumulative_percentage: '0.456700' },
+    { symbol: 'SH.600000', change_reg_date: 1767225600000, change_reg_date_str: '2026-01-01', change_date: 1767312000000,
+      change_date_str: '2026-01-02', advance_date: 1767398400000, advance_date_str: '2026-01-03', meet_pass_date: 1767484800000,
+      meet_pass_date_str: '2026-01-04', start_date: 1767571200000, start_date_str: '2026-01-05', end_date: 1767657600000,
+      end_date_str: '2026-01-06', pay_date: 1767744000000, pay_date_str: '2026-01-07', event_proce_desc: 'Repurchase for employee incentives.',
+      seller: 'Example Issuer', buy_back_mode: 'Centralized bidding', share_type: 'A Shares', buy_back_sum: 5000,
+      volume_floor: 100, volume_ceiling: 10000, buy_back_money: '987654321.0000', percentage: '0.250000',
+      value_floor: '1000000.00', value_ceiling: '9000000.00', price_floor: '10.0000', price_ceiling: '12.5000' }
+  ];
+  await select({ status: 'OK', ledger_revision: 2, provenance: { source: 'PROVIDER', provider: 'buybacks-fixture', operation: 'read.stock-buybacks' },
+    data: { at: 1800000000000, source: 'AUTHENTICATED_ADAPTER', rows: buybacks, decimals: [{}, {}],
+      pagination: { completed: false, next_cursor: 'next/+2', next_page_token: 'next/+2' } } });
+  await view.getByText('HK.00700', { exact: true }).click();
+  await view.getByText(buybacks[0].buy_back_money, { exact: true }).waitFor();
+  await view.getByText('1200', { exact: true }).waitFor();
+  await view.getByText(String(buybacks[0].publ_date), { exact: true }).waitFor();
+  await view.getByText(buybacks[0].publ_date_str, { exact: true }).waitFor();
+  await view.getByText('next/+2', { exact: true }).waitFor();
+  await view.getByText('SH.600000', { exact: true }).click();
+  await view.getByText(buybacks[1].buy_back_money, { exact: true }).waitFor();
+  await view.getByText('10000', { exact: true }).waitFor();
+  await view.getByText(String(buybacks[1].pay_date), { exact: true }).waitFor();
+  await view.getByText(buybacks[1].pay_date_str, { exact: true }).waitFor();
   const rows = Array.from({ length: 11 }, (_, i) => ({ symbol: 'HK.' + i, name: 'Example ' + i,
     factors: [{ factor: 'market_cap', raw: '9007199254740993', value: '9007199254740.993' }] }));
   const result = { status: 'OK', ledger_revision: 2, provenance: { source: 'PROVIDER', provider: 'screen-fixture', operation: 'read.stock-screen' },

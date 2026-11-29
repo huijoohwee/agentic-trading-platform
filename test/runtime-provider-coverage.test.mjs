@@ -117,7 +117,7 @@ test('pinned route inventory reconciles aliases, transport-specific evidence and
     assert.match(route.units, /Documented fields:/, operation);
     assert.equal(route.evidence, 'Signed local market REST fixture', operation);
   }
-  assert.equal(on('MCP').filter(row => row.status === 'mapped').length, 33);
+  assert.equal(on('MCP').filter(row => row.status === 'mapped').length, 34);
   for (const [transport, label] of [['REST', 'GET /api/v1.0/quote/{symbol}/research/analyst-consensus'], ['MCP', 'quote_research_analyst_consensus']]) {
     const consensus = on(transport).find(row => row.label === label);
     assert.equal(consensus.status, 'mapped', transport);
@@ -134,6 +134,22 @@ test('pinned route inventory reconciles aliases, transport-specific evidence and
   }
   assert.equal(on('MCP').find(row => row.label === 'quote_corporate_actions_stock_splits').evidence, 'Signed local stock-splits MCP fixture');
   assert.equal(on('REST').find(row => row.label === 'GET /api/v1.0/quote/{symbol}/corporate-actions/splits').evidence, 'Signed local market REST fixture');
+  const buybackFamily = providerCoverage.find(entry => entry.id === 'stock-buybacks');
+  assert.deepEqual([buybackFamily.status, buybackFamily.transport, [...buybackFamily.operations], [...buybackFamily.mcp]],
+    ['mapped', 'MCP+REST', ['read.stock-buybacks'], ['quote_corporate_actions_buybacks']]);
+  assert.equal(buybackFamily.sources[0].path, 'api/quote/corporate-actions/buybacks.md');
+  assert.equal(coverageSummary(providerCoverageForCatalog(catalog)).families, 31);
+  for (const [transport, label] of [['REST', 'GET /api/v1.0/quote/{symbol}/corporate-actions/buybacks'], ['MCP', 'quote_corporate_actions_buybacks']]) {
+    const buybacks = on(transport).find(row => row.label === label);
+    assert.equal(buybacks.status, 'mapped', transport);
+    assert.equal(buybacks.scope, 'quote:read', transport);
+    assert.match(buybacks.units, /integer quantities/, transport);
+    assert.match(buybacks.units, /exact amount and price text/, transport);
+    assert.match(buybacks.units, /millisecond clocks/, transport);
+    assert.match(buybacks.units, /opaque next_key pagination/, transport);
+  }
+  assert.equal(on('MCP').find(row => row.label === 'quote_corporate_actions_buybacks').evidence, 'Signed local stock-buybacks MCP fixture');
+  assert.equal(on('REST').find(row => row.label === 'GET /api/v1.0/quote/{symbol}/corporate-actions/buybacks').evidence, 'Signed local market REST fixture');
   const dual = on('MCP').filter(row => row.evidence === 'Signed local MCP research fixture');
   assert.equal(dual.length, Object.keys(researchTools).length);
   for (const row of dual) {
