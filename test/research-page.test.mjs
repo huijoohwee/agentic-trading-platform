@@ -234,6 +234,57 @@ test('saved stock buybacks follow the Gateway descriptor and preserve both shape
   assert.deepEqual(terminal.pagination, { completed: true, cursor: null, total: null });
 });
 
+test('saved revenue breakdown preserves nested exact decimals, fiscal selectors and screening dates while rejecting malformed dimensions', async () => {
+  const operation = 'read.revenue-breakdown', schema = researchDisplaySchema[operation];
+  assert.equal(schema.rowLimit, 1);
+  assert.equal(schema.nested.breakdown_list.rowLimit, 4);
+  assert.equal(schema.nested.breakdown_list.nested.item_list.rowLimit, 600);
+  assert.equal(schema.nested.screen_date_list.rowLimit, 600);
+  const item = { name: 'Product A', main_oper_income: '9007199254740993.1000', ratio: '62.5000' };
+  const row = { symbol: 'HK.00700', period: '2025/FY', currency_code: 'HKD',
+    breakdown_list: [{ type: 1, item_list: [item] },
+      { type: 4, item_list: [{ name: 'Region A', main_oper_income: '123456789.0000', ratio: '37.5000' }] }],
+    screen_date_list: [{ date: 20251231, period_text: '2025/FY', financial_type: 1 },
+      { date: 20241231, period_text: '2024/FY', financial_type: 1 }] };
+  const page = await readResearchPage(gateway(operation, [row], [{}], { market: { symbol: row.symbol } }));
+  assert.deepEqual(page.rows, [row]);
+  assert.equal(page.symbol, row.symbol);
+  assert.equal(page.pagination, null);
+  assert.match(page.units, /exact decimal text/);
+  const open = invalid => readResearchPage(gateway(operation, [invalid], [{}], { market: { symbol: row.symbol } }));
+  const manyItems = Array.from({ length: 601 }, (_, i) => ({ ...item, name: 'Item ' + i }));
+  const manyDates = Array.from({ length: 601 }, (_, i) => ({ date: i, period_text: 'P' + i, financial_type: 0 }));
+  for (const invalid of [
+    { ...row, symbol: 'US.AAPL' }, { ...row, period: '' }, { ...row, period: '2025\nFY' }, { ...row, period: 'x'.repeat(65) },
+    { ...row, currency_code: 'hkd' }, { ...row, currency_code: '' }, { ...row, currency_code: 'X'.repeat(11) },
+    { ...row, breakdown_list: Array.from({ length: 5 }, () => ({ type: 1, item_list: [item] })) },
+    { ...row, breakdown_list: [{ type: 3, item_list: [item] }] },
+    { ...row, breakdown_list: [{ type: 1, item_list: [item] }, { type: 1, item_list: [item] }] },
+    { ...row, breakdown_list: [{ type: 1, item_list: [] }] },
+    { ...row, breakdown_list: [{ type: 1, item_list: manyItems }] },
+    { ...row, breakdown_list: [{ type: 1, item_list: [item, item] }] },
+    { ...row, breakdown_list: [{ type: 1, item_list: [{ ...item, name: '' }] }] },
+    { ...row, breakdown_list: [{ type: 1, item_list: [{ ...item, name: 'Bad\nName' }] }] },
+    { ...row, breakdown_list: [{ type: 1, item_list: [{ ...item, name: 'x'.repeat(513) }] }] },
+    { ...row, breakdown_list: [{ type: 1, item_list: [{ ...item, main_oper_income: 1.25 }] }] },
+    { ...row, breakdown_list: [{ type: 1, item_list: [{ ...item, main_oper_income: '1e999' }] }] },
+    { ...row, breakdown_list: [{ type: 1, item_list: [{ ...item, main_oper_income: '9'.repeat(97) }] }] },
+    { ...row, breakdown_list: [{ type: 1, item_list: [{ ...item, ratio: 62.5 }] }] },
+    { ...row, breakdown_list: [{ type: 1, item_list: [{ ...item, ratio: '-0.01' }] }] },
+    { ...row, breakdown_list: [{ type: 1, item_list: [{ ...item, ratio: '100.01' }] }] },
+    { ...row, breakdown_list: [{ type: 1, item_list: [{ ...item, ratio: '1e999' }] }] },
+    { ...row, screen_date_list: manyDates },
+    { ...row, screen_date_list: [row.screen_date_list[0], row.screen_date_list[0]] },
+    { ...row, screen_date_list: [{ ...row.screen_date_list[0], date: -1 }] },
+    { ...row, screen_date_list: [{ ...row.screen_date_list[0], date: 100000000000 }] },
+    { ...row, screen_date_list: [{ ...row.screen_date_list[0], date: 1.5 }] },
+    { ...row, screen_date_list: [{ ...row.screen_date_list[0], financial_type: 9 }] },
+    { ...row, screen_date_list: [{ ...row.screen_date_list[0], period_text: '' }] },
+    { ...row, screen_date_list: [{ ...row.screen_date_list[0], period_text: 'P\n' }] },
+  ]) await assert.rejects(open(invalid), /invalid research result|revenue/i);
+  await assert.rejects(readResearchPage(gateway(operation, [row, row], [{}, {}])), /invalid research result/i);
+});
+
 test('saved candle history distinguishes backward timestamps from opaque tokens and rejects conflicting continuations', async () => {
   const token = '01'.repeat(24);
   const operation = 'read.candle-history';

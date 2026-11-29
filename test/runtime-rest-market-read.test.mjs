@@ -363,6 +363,50 @@ test('dividend statistics are REST-only and preserve summary decimals, dividend 
     annual_dividends: [...data.annual_dividends].reverse() } }), /INVALID_PAGE/);
 });
 
+test('revenue breakdown binds fiscal selectors, preserves nested exact decimals and screening dates, and rejects selector drift', async t => {
+  const operation = 'read.revenue-breakdown', inputs = { symbol: 'HK.00700', date: 20251231, financial_type: 1, currency_code: 'HKD' };
+  assert.equal(requiresMarketRest(operation, marketRestSpecs[operation].tool), false);
+  const data = { period: '2025/FY', currency_code: 'HKD',
+    breakdown_list: [
+      { type: 1, item_list: [{ name: 'Product A', main_oper_income: '9007199254740993.1000', ratio: '62.5000' }] },
+      { type: 4, item_list: [{ name: 'Region A', main_oper_income: '123456789.0000', ratio: '37.5000' }] }],
+    screen_date_list: [{ date: 20251231, period_text: '2025/FY', financial_type: 1 },
+      { date: 20241231, period_text: '2024/FY', financial_type: 1 }] };
+  const result = await researchRead(t, operation, inputs, { ret_code: 0, data }, calls => {
+    const url = new URL(calls[0].url);
+    assert.equal(url.pathname, '/api/v1.0/quote/HK.00700/financials/revenue-breakdown');
+    assert.equal(url.searchParams.get('date'), '20251231');
+    assert.equal(url.searchParams.get('financial_type'), '1');
+    assert.equal(url.searchParams.get('currency_code'), 'HKD');
+  });
+  assert.equal(result.rows.length, 1);
+  assert.deepEqual(result.rows[0], { symbol: inputs.symbol, ...data });
+  assert.equal(result.rows[0].breakdown_list[0].item_list[0].main_oper_income, '9007199254740993.1000');
+  assert.equal(result.rows[0].breakdown_list[0].item_list[0].ratio, '62.5000');
+  assert.deepEqual(result.rows[0].screen_date_list.map(row => row.date), [20251231, 20241231]);
+  assert.deepEqual(result.decimals, [{}]);
+  assert.equal(result.pagination, undefined);
+  const empty = await researchRead(t, operation, { symbol: inputs.symbol },
+    { ret_code: 0, data: { ...data, breakdown_list: [], screen_date_list: [] } });
+  assert.deepEqual(empty.rows[0].breakdown_list, []);
+  assert.deepEqual(empty.rows[0].screen_date_list, []);
+  await assert.rejects(researchRead(t, operation, inputs,
+    { ret_code: 0, data: { ...data, screen_date_list: [data.screen_date_list[1]] } }), /PERIOD_MISMATCH/);
+  await assert.rejects(researchRead(t, operation, inputs,
+    { ret_code: 0, data: { ...data, screen_date_list: [{ date: 20251231, period_text: '2025/FY', financial_type: 2 }] } }), /PERIOD_MISMATCH/);
+  await assert.rejects(researchRead(t, operation, inputs, { ret_code: 0, data: { ...data, currency_code: 'USD' } }), /CURRENCY_MISMATCH/);
+  for (const [code, reason] of [[-3, 'INVALID_PARAMETER'], [-7, 'INVALID_SYMBOL'], [-8, 'UNSUPPORTED'],
+    [-9, 'PERMISSION_DENIED|SCOPE_DENIED'], [-10, 'NO_DATA'], [-11, 'RATE_LIMITED'], [-2, 'PROVIDER_ERROR']])
+    await assert.rejects(researchRead(t, operation, inputs, { ret_code: code }), new RegExp(reason));
+  const zeroCalls = calls => assert.equal(calls.length, 0);
+  for (const bad of [{ symbol: 'hk.00700' }, { ...inputs, date: -1 }, { ...inputs, date: 100000000000 },
+    { ...inputs, date: 1.5 }, { ...inputs, financial_type: 9 }, { ...inputs, financial_type: '1' },
+    { ...inputs, currency_code: 'hkd' }, { ...inputs, currency_code: 'X'.repeat(11) }, { ...inputs, account: 'private' }])
+    await assert.rejects(researchRead(t, operation, bad, {}, zeroCalls), /INVALID_PARAMETER/);
+  await assert.rejects(researchRead(t, operation, { ...inputs, financial_type: 2 }, { ret_code: 0, data }, zeroCalls, inputs), /SCOPE_DENIED/);
+  await assert.rejects(researchRead(t, operation, inputs, { ret_code: 0, data, pagination: { has_more: true } }), /INCOMPLETE_PAGE/);
+});
+
 test('rank reads return the provider cursor, refuse a repeated cursor and preserve an empty final page', async t => {
   const row = { code: 'HK.00700', name: 'Fixture' };
   for (const field of researchMapping.operations['read.rank'].numeric) row[field] = '1.200';

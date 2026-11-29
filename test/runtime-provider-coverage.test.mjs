@@ -42,6 +42,7 @@ test('mapped reads cover the MCP market family and reviewed REST projections', (
   assert.ok(summary.mapped_operations.includes('read.ticker'));
   assert.ok(summary.mapped_operations.includes('read.quote-stream'));
   assert.ok(summary.mapped_operations.includes('read.dividend-statistics'));
+  assert.ok(summary.mapped_operations.includes('read.revenue-breakdown'));
   assert.deepEqual(summary.rest_only_mapped, ['calendar', 'dividend-statistics', 'influencer', 'macro', 'etf', 'event-contract', 'crypto-market', 'stock-connect', 'chip-cbbc']);
   assert.ok(summary.excluded.includes('trading') && summary.excluded.includes('crypto-trading'));
   const calendar = providerCoverage.find(entry => entry.id === 'calendar');
@@ -118,7 +119,7 @@ test('pinned route inventory reconciles aliases, transport-specific evidence and
     assert.match(route.units, /Documented fields:/, operation);
     assert.equal(route.evidence, 'Signed local market REST fixture', operation);
   }
-  assert.equal(on('MCP').filter(row => row.status === 'mapped').length, 34);
+  assert.equal(on('MCP').filter(row => row.status === 'mapped').length, 35);
   for (const [transport, label] of [['REST', 'GET /api/v1.0/quote/{symbol}/research/analyst-consensus'], ['MCP', 'quote_research_analyst_consensus']]) {
     const consensus = on(transport).find(row => row.label === label);
     assert.equal(consensus.status, 'mapped', transport);
@@ -161,6 +162,20 @@ test('pinned route inventory reconciles aliases, transport-specific evidence and
   }
   assert.equal(on('MCP').find(row => row.label === 'quote_corporate_actions_buybacks').evidence, 'Signed local stock-buybacks MCP fixture');
   assert.equal(on('REST').find(row => row.label === 'GET /api/v1.0/quote/{symbol}/corporate-actions/buybacks').evidence, 'Signed local market REST fixture');
+  const financialsFamily = providerCoverage.find(entry => entry.id === 'financials');
+  assert.ok(financialsFamily.operations.includes('read.revenue-breakdown'));
+  assert.ok(financialsFamily.mcp.includes('quote_financials_revenue_breakdown'));
+  assert.ok(financialsFamily.sources.some(source => source.path === 'api/quote/financials/revenue-breakdown.md' &&
+    source.sha256 === '70b85163e82b61881cbdecc66ba54dd089982a744448cd22073286932634fd3e'));
+  for (const [transport, label] of [['REST', 'GET /api/v1.0/quote/{symbol}/financials/revenue-breakdown'], ['MCP', 'quote_financials_revenue_breakdown']]) {
+    const revenue = on(transport).find(row => row.label === label);
+    assert.equal(revenue.status, 'mapped', transport);
+    assert.equal(revenue.scope, 'quote:read', transport);
+    assert.match(revenue.units, /exact decimal text/, transport);
+    assert.match(revenue.units, /fiscal selectors/, transport);
+  }
+  assert.equal(on('MCP').find(row => row.label === 'quote_financials_revenue_breakdown').evidence, 'Signed local revenue-breakdown MCP fixture');
+  assert.equal(on('REST').find(row => row.label === 'GET /api/v1.0/quote/{symbol}/financials/revenue-breakdown').evidence, 'Signed local market REST fixture');
   const dual = on('MCP').filter(row => row.evidence === 'Signed local MCP research fixture');
   assert.equal(dual.length, Object.keys(researchTools).length);
   for (const row of dual) {

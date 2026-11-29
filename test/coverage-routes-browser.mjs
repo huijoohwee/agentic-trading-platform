@@ -155,6 +155,9 @@ export async function verifyRouteViews(page) {
   await routes.getByRole('searchbox', { name: 'Route or tool', exact: true }).fill('/rt-ticker');
   await routes.getByRole('cell', { name: 'GET /api/v1.0/quote/{symbol}/rt-ticker', exact: true }).click();
   await routes.getByText('quote:read · Signed local market REST fixture').waitFor();
+  await routes.getByRole('searchbox', { name: 'Route or tool', exact: true }).fill('financials/revenue-breakdown');
+  await routes.getByRole('cell', { name: 'GET /api/v1.0/quote/{symbol}/financials/revenue-breakdown', exact: true }).click();
+  await routes.getByText('quote:read · Signed local market REST fixture').waitFor();
   await routes.getByRole('searchbox', { name: 'Route or tool', exact: true }).fill('news_search');
   await routes.getByRole('cell', { name: 'news_search', exact: true }).click();
   await routes.getByText('review news access · Signed local MCP research fixture').waitFor();

@@ -158,6 +158,23 @@ export async function verifySavedResearch(page, calendar) {
   await selectDividend(withoutNext);
   await view.getByText('HK.00700', { exact: true }).click();
   assert.equal(await view.getByText(next_statement, { exact: true }).count(), 0);
+  const revenue = { symbol: 'HK.00700', period: '2025/FY', currency_code: 'HKD',
+    breakdown_list: [
+      { type: 1, item_list: [{ name: 'Product A', main_oper_income: '9007199254740993.1000', ratio: '62.5000' }] },
+      { type: 4, item_list: [{ name: 'Region A', main_oper_income: '123456789.0000', ratio: '37.5000' }] }],
+    screen_date_list: [{ date: 20251231, period_text: '2025/FY', financial_type: 1 },
+      { date: 20241231, period_text: '2024/FY', financial_type: 1 }] };
+  await select({ status: 'OK', ledger_revision: 2, provenance: { source: 'PROVIDER', provider: 'revenue-fixture', operation: 'read.revenue-breakdown' },
+    data: { at: 1800000000000, source: 'AUTHENTICATED_ADAPTER', rows: [revenue], decimals: [{}] } });
+  await view.getByText('HK.00700', { exact: true }).click();
+  await view.getByText('2025/FY', { exact: true }).first().waitFor();
+  await view.getByText('HKD', { exact: true }).waitFor();
+  await view.getByText('Row 1', { exact: true }).click();
+  await view.getByText('Product A', { exact: true }).click();
+  await view.getByText(revenue.breakdown_list[0].item_list[0].main_oper_income, { exact: true }).waitFor();
+  await view.getByText(revenue.breakdown_list[0].item_list[0].ratio, { exact: true }).waitFor();
+  await view.getByText('Row 1 · 2025/FY', { exact: true }).click();
+  await view.getByText('20251231', { exact: true }).waitFor();
   const rows = Array.from({ length: 11 }, (_, i) => ({ symbol: 'HK.' + i, name: 'Example ' + i,
     factors: [{ factor: 'market_cap', raw: '9007199254740993', value: '9007199254740.993' }] }));
   const result = { status: 'OK', ledger_revision: 2, provenance: { source: 'PROVIDER', provider: 'screen-fixture', operation: 'read.stock-screen' },
