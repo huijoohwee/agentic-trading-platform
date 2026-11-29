@@ -263,6 +263,53 @@ test('stock splits bind the symbol, preserve exact par value and share decimals,
     calls => assert.equal(calls.length, 0)), /INVALID_PARAMETER/);
 });
 
+test('stock buybacks bind symbol and opaque cursor, preserve HK and A-share fields exactly, and propagate provider refusals', async t => {
+  const inputs = { symbol: 'HK.00700', next_key: 'opaque/+=', limit: 2 };
+  const hk = { publ_date: 1767225600000, publ_date_str: '2026-01-01', end_date: 1769904000000, end_date_str: '2026-02-01',
+    currency: 'HKD', share_type: 'Ordinary Shares', buy_back_sum: 1200, cumulative_sum: 3400,
+    buy_back_money: '123456789.1000', percentage: '0.123400', high_price: '345.6700', low_price: '320.0100',
+    cumulative_percentage: '0.456700' };
+  const a = { change_reg_date: 1767225600000, change_reg_date_str: '2026-01-01', change_date: 1767312000000, change_date_str: '2026-01-02',
+    advance_date: 1767398400000, advance_date_str: '2026-01-03', meet_pass_date: 1767484800000, meet_pass_date_str: '2026-01-04',
+    start_date: 1767571200000, start_date_str: '2026-01-05', end_date: 1767657600000, end_date_str: '2026-01-06',
+    pay_date: 1767744000000, pay_date_str: '2026-01-07', event_proce_desc: 'Repurchase for employee incentives.',
+    seller: 'Example Issuer', buy_back_mode: 'Centralized bidding', share_type: 'A Shares', buy_back_sum: 5000,
+    volume_floor: 100, volume_ceiling: 10000, buy_back_money: '987654321.0000', percentage: '0.250000',
+    value_floor: '1000000.00', value_ceiling: '9000000.00', price_floor: '10.0000', price_ceiling: '12.5000' };
+  const data = { hk_buy_back_list: [hk], a_buy_back_list: [a] };
+  const first = await researchRead(t, 'read.stock-buybacks', inputs,
+    { ret_code: 0, data, pagination: { has_more: true, next_key: 'next/+2' } }, calls => {
+      const url = new URL(calls[0].url);
+      assert.equal(url.pathname, '/api/v1.0/quote/HK.00700/corporate-actions/buybacks');
+      assert.equal(url.searchParams.get('next_key'), inputs.next_key);
+      assert.equal(url.searchParams.get('limit'), '2');
+    });
+  assert.deepEqual(first.rows, [{ symbol: inputs.symbol, ...hk }, { symbol: inputs.symbol, ...a }]);
+  assert.deepEqual(first.pagination, { completed: false, next_cursor: 'next/+2', next_page_token: 'next/+2' });
+  assert.equal(first.rows[0].buy_back_sum, 1200);
+  assert.equal(first.rows[0].publ_date, 1767225600000);
+  assert.equal(first.rows[1].volume_ceiling, 10000);
+  assert.equal(first.rows[1].pay_date_str, '2026-01-07');
+  const final = await researchRead(t, 'read.stock-buybacks', { ...inputs, next_key: 'next/+2' },
+    { ret_code: 0, data: { hk_buy_back_list: [], a_buy_back_list: [] }, pagination: { has_more: false, next_key: null } },
+    calls => assert.equal(new URL(calls[0].url).searchParams.get('next_key'), 'next/+2'));
+  assert.deepEqual(final.rows, []);
+  assert.deepEqual(final.pagination, { completed: true, next_cursor: null, next_page_token: null });
+  await assert.rejects(researchRead(t, 'read.stock-buybacks', inputs,
+    { ret_code: 0, data: { hk_buy_back_list: null, a_buy_back_list: [] }, pagination: { has_more: false, next_key: null } }), /INVALID_PAGE/);
+  await assert.rejects(researchRead(t, 'read.stock-buybacks', { ...inputs, limit: 1 },
+    { ret_code: 0, data, pagination: { has_more: true, next_key: 'next/+2' } }), /INVALID_PAGE/);
+  for (const [code, reason] of [[-3, 'INVALID_PARAMETER'], [-7, 'INVALID_SYMBOL'], [-8, 'UNSUPPORTED'],
+    [-9, 'PERMISSION_DENIED|SCOPE_DENIED'], [-10, 'NO_DATA'], [-11, 'RATE_LIMITED'], [-2, 'PROVIDER_ERROR']])
+    await assert.rejects(researchRead(t, 'read.stock-buybacks', inputs, { ret_code: code }), new RegExp(reason));
+  const zeroCalls = calls => assert.equal(calls.length, 0);
+  for (const bad of [{ symbol: 'hk.00700' }, { ...inputs, next_key: null }, { ...inputs, next_key: 'x'.repeat(1001) },
+    { ...inputs, next_key: 'x\n' }, { ...inputs, limit: 0 }, { ...inputs, limit: 51 }, { ...inputs, account: 'private' }])
+    await assert.rejects(researchRead(t, 'read.stock-buybacks', bad, {}, zeroCalls), /INVALID_PARAMETER/);
+  await assert.rejects(researchRead(t, 'read.stock-buybacks', { ...inputs, next_key: 'changed' },
+    { ret_code: 0, data, pagination: { has_more: true, next_key: 'next/+2' } }, zeroCalls, inputs), /SCOPE_DENIED/);
+});
+
 test('rank reads return the provider cursor, refuse a repeated cursor and preserve an empty final page', async t => {
   const row = { code: 'HK.00700', name: 'Fixture' };
   for (const field of researchMapping.operations['read.rank'].numeric) row[field] = '1.200';

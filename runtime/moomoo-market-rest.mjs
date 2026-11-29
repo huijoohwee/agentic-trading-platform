@@ -22,6 +22,7 @@ export const marketRestSpecs = Object.fromEntries(Object.entries({
   'read.capital-flow-history': 'quote_capital_flow_history',
   'read.analyst-consensus': 'quote_research_analyst_consensus',
   'read.stock-splits': 'quote_corporate_actions_stock_splits',
+  'read.stock-buybacks': 'quote_corporate_actions_buybacks',
   ...Object.fromEntries(Object.entries(researchTools).filter(([operation]) => operation.startsWith('read.company-'))),
 }).map(([operation, tool]) => {
   const [method, path] = marketRestRoutes[tool].split(' ');
@@ -85,7 +86,10 @@ export function consensusMcpArguments(spec, inputs, allowed) {
 }
 
 const corporateProfile = 'moomoo-corporate-actions-mcp/v1';
-const corporateTools = Object.freeze({ 'read.stock-splits': 'quote_corporate_actions_stock_splits' });
+const corporateTools = Object.freeze({
+  'read.stock-splits': 'quote_corporate_actions_stock_splits',
+  'read.stock-buybacks': 'quote_corporate_actions_buybacks',
+});
 export const corporateMcpSpecs = Object.fromEntries(Object.entries(corporateTools).map(([op, tool]) => [op,
   { profile: corporateProfile, tool, rows_path: [], pin_inputs: true, projection_digest: sha(describeMoomooCorporateActions(tool)) }]));
 export function isCorporateMcp(operation, spec) {

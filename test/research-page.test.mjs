@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { marketPage, marketRestSpecs } from '../runtime/moomoo-market-rest.mjs';
 import { researchMapping } from '../runtime/moomoo-research.mjs';
-import { marketRestRoutes, describeMoomooArk, describeMoomooResearch } from 'agentic-gateway/connectors/moomoo-market-rest';
+import { marketRestRoutes, describeMoomooArk, describeMoomooResearch, describeMoomooCorporateActions } from 'agentic-gateway/connectors/moomoo-market-rest';
 import { arkTools, researchRestTools } from '../src/moomoo-research-tools.mjs';
 import { captureCalendarFixture } from '../scripts/export-calendar-fixture.mjs';
 import { researchDisplaySchema } from '../src/research-display-schema.mjs';
@@ -27,7 +27,8 @@ test('every reviewed research mapping has named columns, units and a readable em
     assert.ok(schema.columns.length && schema.units);
     const page = await readResearchPage(gateway(name, [], [], schema.paged
       ? { pagination: { completed: true, next_cursor: null, total: 0, ...(name === 'read.candle-history' && { next_page_token: null, next_time: null }),
-          ...(name === 'read.capital-flow-history' && { next_time: null }) } } : {}));
+          ...(name === 'read.capital-flow-history' && { next_time: null }),
+          ...(name === 'read.stock-buybacks' && { next_page_token: null }) } } : {}));
     assert.deepEqual(page.rows, []);
     assert.equal(page.units, schema.units);
   }
@@ -135,6 +136,60 @@ test('saved stock splits preserve exact par value and share decimals, reform typ
     simul_trade_end_date, simul_trade_end_date_str, ...core } = row;
   assert.equal(Object.hasOwn((await readResearchPage(gateway(operation, [core], [{}]))).rows[0], 'simul_trade_end_date'), false);
   await assert.rejects(readResearchPage(gateway(operation, [{ ...row, new_par_value: 0.00002 }], [{}])), /invalid research result/i);
+});
+
+test('saved stock buybacks follow the Gateway descriptor and preserve both shapes, exact amounts, integer quantities, paired millisecond dates and opaque cursor', async () => {
+  const operation = 'read.stock-buybacks', schema = researchDisplaySchema[operation];
+  const descriptor = describeMoomooCorporateActions('quote_corporate_actions_buybacks');
+  assert.deepEqual([...schema.columns, ...schema.optional].sort(), Object.keys(descriptor.fields).sort());
+  assert.deepEqual([...schema.decimalText].sort(), [...descriptor.decimal_text].sort());
+  assert.deepEqual([...schema.integers].sort(), [...descriptor.integers].sort());
+  assert.equal(schema.rowLimit, 50);
+  assert.equal(schema.cursorLimit, 1000);
+  assert.equal(schema.optionalTotal, true);
+  const hk = { symbol: 'HK.00700', publ_date: 1767225600000, publ_date_str: '2026-01-01',
+    end_date: 1769904000000, end_date_str: '2026-02-01', currency: 'HKD', share_type: 'Ordinary Shares',
+    buy_back_sum: 1200, cumulative_sum: 3400, buy_back_money: '123456789.1000', percentage: '0.123400',
+    high_price: '345.6700', low_price: '320.0100', cumulative_percentage: '0.456700' };
+  const a = { symbol: 'SH.600000', change_reg_date: 1767225600000, change_reg_date_str: '2026-01-01',
+    change_date: 1767312000000, change_date_str: '2026-01-02', advance_date: 1767398400000, advance_date_str: '2026-01-03',
+    meet_pass_date: 1767484800000, meet_pass_date_str: '2026-01-04', start_date: 1767571200000, start_date_str: '2026-01-05',
+    end_date: 1767657600000, end_date_str: '2026-01-06', pay_date: 1767744000000, pay_date_str: '2026-01-07',
+    event_proce_desc: 'Repurchase for employee incentives.', seller: 'Example Issuer', buy_back_mode: 'Centralized bidding',
+    share_type: 'A Shares', buy_back_sum: 5000, volume_floor: 100, volume_ceiling: 10000,
+    buy_back_money: '987654321.0000', percentage: '0.250000', value_floor: '1000000.00', value_ceiling: '9000000.00',
+    price_floor: '10.0000', price_ceiling: '12.5000' };
+  const page = await readResearchPage(gateway(operation, [hk, a], [{}, {}],
+    { pagination: { completed: false, next_cursor: 'next/+2', next_page_token: 'next/+2' } }));
+  assert.deepEqual(page.rows, [hk, a]);
+  assert.deepEqual(page.pagination, { completed: false, cursor: 'next/+2', total: null });
+  assert.match(page.units, /integer quantities/);
+  assert.equal(Object.hasOwn(page.rows[0], 'seller'), false);
+  assert.equal(Object.hasOwn(page.rows[1], 'publ_date'), false);
+  await assert.rejects(readResearchPage(gateway(operation, [{ ...hk, buy_back_money: 123456789.1 }], [{}])), /invalid research result/i);
+  await assert.rejects(readResearchPage(gateway(operation, [{ ...hk, buy_back_sum: 1.5 }], [{}])), /invalid research result/i);
+  await assert.rejects(readResearchPage(gateway(operation, [hk], [{}],
+    { pagination: { completed: false, next_cursor: 'x'.repeat(1001) } })), /Invalid continuation cursor/i);
+  const open = (rows, page) => readResearchPage(gateway(operation, rows, rows.map(() => ({})), { pagination: page }));
+  const more = { completed: false, next_cursor: 'next/+2', next_page_token: 'next/+2' };
+  const { publ_date, ...missingDate } = hk;
+  const { publ_date_str, ...missingDateText } = hk;
+  const { pay_date, ...missingPayDate } = a;
+  for (const row of [missingDate, missingDateText, missingPayDate,
+    { ...hk, end_date_str: '2026-02-30' }, { ...hk, end_date: -1 }, { ...hk, buy_back_sum: -1 },
+    { ...hk, cumulative_sum: -1 }, { ...hk, buy_back_money: '9'.repeat(97) }, { ...hk, percentage: '1e999' },
+    { ...hk, seller: 'Mixed shape' }, { symbol: hk.symbol, end_date: hk.end_date, end_date_str: hk.end_date_str,
+      share_type: hk.share_type, buy_back_sum: hk.buy_back_sum, buy_back_money: hk.buy_back_money, percentage: hk.percentage }]) {
+    await assert.rejects(open([row], more), /invalid research result|buyback/i);
+  }
+  await assert.rejects(open([], more), /Invalid buyback continuation/i);
+  await assert.rejects(open([hk], { ...more, next_page_token: 'different' }), /Invalid buyback continuation/i);
+  await assert.rejects(open([hk], { completed: false, next_cursor: 'next/+2' }), /invalid research result/i);
+  await assert.rejects(open([hk], { completed: true, next_cursor: null, next_page_token: 'next/+2' }), /Invalid buyback continuation/i);
+  const terminal = await readResearchPage(gateway(operation, [], [],
+    { pagination: { completed: true, next_cursor: null, next_page_token: null } }));
+  assert.deepEqual(terminal.rows, []);
+  assert.deepEqual(terminal.pagination, { completed: true, cursor: null, total: null });
 });
 
 test('saved candle history distinguishes backward timestamps from opaque tokens and rejects conflicting continuations', async () => {
