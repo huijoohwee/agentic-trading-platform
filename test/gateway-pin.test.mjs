@@ -14,16 +14,16 @@ const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 // Reviewed pin of the exact Gateway tree Trading consumes (E-57). npm seals the tarball with the lock
 // integrity; the file digests protect the installed manifest, connector and profile bytes against an
 // edited fixture, a forked revision or a local override. No network and no provider call here.
-const REVISION = 'c500b967a49a346f85efce93d8a669194215a0c7';
+const REVISION = '0e915302ffc368d9826dd89c9fe0a68bbe582b12';
 const DEP_URL = 'https://codeload.github.com/huijoohwee/agentic-gateway/tar.gz/' + REVISION;
-const LOCK_INTEGRITY = 'sha512-w9LrSctl/F5EHaRjNwtK0Dnwkxu565ywLH6eeA6mOB7M1M+yutEf5+StjxIqhFzjOtm5znZ44fPwi9kxCwDkDA==';
+const LOCK_INTEGRITY = 'sha512-4opGNLm0Ex30uWdgUTh2rXNgzGmtWr9MDqoddGeuf4oRnQGre9QJzuHVWbFXFhHjZuNOoyWiC96lyGPtrtiubQ==';
 const INSTALLED_VERSION = '0.1.0';
 const INSTALLED_DIGESTS = {
   'transfer/record-export.mjs': '79e108308b536935f48277d956a25a76d0fa9c3fe0a90e2b63cb3645a121c5b8',
   'transfer/browser-files.mjs': '5816be9e6336695bf53e5b4d4d3019e99c1ccb18a8665783ece9471dfa52f595',
-  'package.json': '34098b8f3fa3eabbf7540f9d0a9aa8b08f39723744f49903a6306871a2e20cb5',
+  'package.json': '18daaaba462f57a3e2f45ec4e121ddef3f5e3bedab3e6bddc86dcb21e7cc084e',
   'connectors/moomoo-securities-history.mjs': '3006992c4c22f3add8b53ab0752ba9fbb864284b02960b5458dc14a2d70f9e2b',
-  'vendor/agentic-base/record-links.mjs': 'abe47bd1d080c4522b3f3808c724ddaf7283abb75e6499bba213a1cbfb301b1f',
+  'vendor/agentic-base/record-links.mjs': '6937780170163adee7e2c356a9c7769fb0ddfe206c90497fcaa36e8b97f9f046',
   'resolver.mjs': '3beccdaaa511086434c8628edab831ad47ebe3a585c04947fc9020b7f66d4116',
   'connectors/moomoo-quote-socket.mjs': 'be9510659679fd40c798867bd359de4eeca77c726b8fae9503511e79dedb7ff8',
   'connectors/moomoo-trade-event.mjs': 'b58d462a0983fbde0bf27c4d5acc8d52640b10fda6182dbd32e89c34f11e694d',
@@ -35,7 +35,7 @@ const INSTALLED_DIGESTS = {
   'connectors/moomoo-rank.mjs': 'df8ceb300faf0624332de33d2efeeaf06db0bb0f949fb145cc7bd8c127985375',
   'connectors/moomoo-calendar.mjs': '5b107f499457cc2cb308e8efa18783eb309a98cf5c4c9630b087d6bb3841858f',
   'connectors/moomoo-ipo.mjs': 'fb026793c3aff46d76784ec1f50bc992539babdb0af3b94662c1cd5c0bde29d6',
-  'connectors/moomoo-market-rest.mjs': '62e97bc824a2e0f68f6fd91ba9b09e590381863e071d9299557c585fb944e213',
+  'connectors/moomoo-market-rest.mjs': '4e24606ae1914ff066f9e53696795f3bc00f5aaf4020ca48d3a49bddf50449b7',
   'connectors/moomoo-analyst-consensus.mjs': 'cba686669993efd8320976e1fdf784939fc8397dbb1cb02740701efbdde02b06',
   'connectors/moomoo-corporate-actions.mjs': 'ece429e27d338a997de40bbc37a3b161b1ec7ec36ef11cb7ff8fdabff96d56d0',
   'connectors/moomoo-financials.mjs': 'e65a5a7e8974aaf3f76c25dd36046610eef789b76ff65d31adddd5811f856ec9',
