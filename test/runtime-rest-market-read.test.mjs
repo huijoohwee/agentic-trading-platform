@@ -363,6 +363,64 @@ test('dividend statistics are REST-only and preserve summary decimals, dividend 
     annual_dividends: [...data.annual_dividends].reverse() } }), /INVALID_PAGE/);
 });
 
+test('financial estimates are REST-only and preserve selectors, aggregate periods, exact values and provider refusals', async t => {
+  const operation = 'read.financial-estimates', spec = marketRestSpecs[operation];
+  const inputs = { symbol: 'HK.00700', estimate_type: 'EPS_GAAP', period_type: 'QUARTERLY', hist_count: 2, fut_count: 2 };
+  assert.equal(requiresMarketRest(operation, spec.tool), true);
+  assert.equal(Object.hasOwn(researchMapping.operations, operation), false);
+  const mcpMapping = { ...marketRestMapping, protocol: '2025-06-18' };
+  const mcpProvider = { ...definition, mapping: mcpMapping, mapping_digest: sha(mcpMapping),
+    transport: { kind: 'MCP', origin: 'https://webapi.moomoo.com/mcp', protocol: mcpMapping.protocol } };
+  assert.throws(() => createMcpMarketReadAdapter({ provider: mcpProvider, token: 'fixture-token-000000', mapping: mcpMapping,
+    attestation, scope, candidate, now }), /INVALID_MAPPING/);
+  const estimate = (year, quarter, period, actual, consensus, analysts = 12) => ({ fiscal_year: year,
+    fiscal_quarter: quarter, period_str: period, actual_value: actual, consensus_mean: consensus,
+    num_analysts: analysts, currency: 'HKD' });
+  const data = { period_type: 'QUARTERLY', currency: 'HKD', historical_estimates: [
+    estimate(2025, 4, '2025/Q4', '9007199254740993.1000', '-2.5000e-03', 0),
+    estimate(2025, 3, '2025/Q3', '12.3400', '13.4500', 8)],
+    future_estimates: [estimate(2026, 1, '2026/Q1', '14.0000', '15.1250'),
+      estimate(2026, 2, '2026/Q2', '16.0000', '17.2500', 21)] };
+  const result = await researchRead(t, operation, inputs, { ret_code: 0, data }, calls => {
+    assert.deepEqual(calls.map(call => call.url), ['https://webapi.moomoo.com/api/v1.0/quote/HK.00700/financials/estimate?estimate_type=EPS_GAAP&period_type=QUARTERLY&hist_count=2&fut_count=2']);
+  });
+  assert.deepEqual(result.rows, [{ symbol: inputs.symbol, ...data }]);
+  assert.equal(result.rows[0].historical_estimates[0].actual_value, '9007199254740993.1000');
+  assert.equal(result.rows[0].historical_estimates[0].consensus_mean, '-2.5000e-03');
+  assert.deepEqual(result.decimals, [{}]);
+  assert.equal(result.pagination, undefined);
+  const emptyData = { ...data, historical_estimates: [], future_estimates: [] };
+  const defaults = await researchRead(t, operation, { symbol: inputs.symbol }, { ret_code: 0, data: emptyData }, calls =>
+    assert.equal(calls[0].url, 'https://webapi.moomoo.com/api/v1.0/quote/HK.00700/financials/estimate'));
+  assert.deepEqual(defaults.rows[0].historical_estimates, []);
+  assert.deepEqual(defaults.rows[0].future_estimates, []);
+  const zero = await researchRead(t, operation, { symbol: inputs.symbol, hist_count: 0, fut_count: 0 },
+    { ret_code: 0, data: emptyData }, calls => assert.match(calls[0].url, /[?&]hist_count=0&fut_count=0$/));
+  assert.equal(zero.rows.length, 1);
+  for (const [code, reason] of [[-3, 'INVALID_PARAMETER'], [-7, 'INVALID_SYMBOL'], [-8, 'UNSUPPORTED'],
+    [-9, 'PERMISSION_DENIED|SCOPE_DENIED'], [-10, 'NO_DATA'], [-11, 'RATE_LIMITED'], [-2, 'PROVIDER_ERROR']])
+    await assert.rejects(researchRead(t, operation, inputs, { ret_code: code }), new RegExp(reason));
+  const zeroCalls = calls => assert.equal(calls.length, 0);
+  for (const bad of [{ symbol: 'hk.00700' }, { ...inputs, estimate_type: 'EPS' }, { ...inputs, period_type: 'MONTHLY' },
+    { ...inputs, hist_count: -1 }, { ...inputs, hist_count: 21 }, { ...inputs, hist_count: 1.5 },
+    { ...inputs, hist_count: '2' }, { ...inputs, fut_count: -1 }, { ...inputs, fut_count: 21 },
+    { ...inputs, account: 'private' }])
+    await assert.rejects(researchRead(t, operation, bad, {}, zeroCalls), /INVALID_PARAMETER/);
+  await assert.rejects(researchRead(t, operation, { ...inputs, fut_count: 1 }, { ret_code: 0, data }, zeroCalls, inputs), /SCOPE_DENIED/);
+  await assert.rejects(researchRead(t, operation, inputs, { ret_code: 0, data, pagination: { has_more: true } }), /INCOMPLETE_PAGE/);
+  const many = Array.from({ length: 21 }, (_, index) => estimate(2000 + index, 1, (2000 + index) + '/Q1', '1.00', '1.00'));
+  for (const malformed of [
+    { ...data, period_type: 'MONTHLY' }, { ...data, currency: 'USD' },
+    { ...data, historical_estimates: many },
+    { ...data, historical_estimates: [data.historical_estimates[0], data.historical_estimates[0]] },
+    { ...data, future_estimates: [data.historical_estimates[0]] },
+    { ...data, historical_estimates: [{ ...data.historical_estimates[0], period_str: '2025/Q3' }] },
+    { ...data, historical_estimates: [{ ...data.historical_estimates[0], actual_value: null }] },
+    { ...data, historical_estimates: [{ ...data.historical_estimates[0], num_analysts: Number.MAX_SAFE_INTEGER + 1 }] },
+  ]) await assert.rejects(researchRead(t, operation, inputs, { ret_code: 0, data: malformed }), /INVALID_PAGE|CURRENCY_MISMATCH|PRECISION_UNKNOWN/);
+  await assert.rejects(researchRead(t, operation, { ...inputs, hist_count: 1 }, { ret_code: 0, data }), /INVALID_PAGE/);
+});
+
 test('revenue breakdown binds fiscal selectors, preserves nested exact decimals and screening dates, and rejects selector drift', async t => {
   const operation = 'read.revenue-breakdown', inputs = { symbol: 'HK.00700', date: 20251231, financial_type: 1, currency_code: 'HKD' };
   assert.equal(requiresMarketRest(operation, marketRestSpecs[operation].tool), false);

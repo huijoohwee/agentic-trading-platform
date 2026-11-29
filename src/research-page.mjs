@@ -140,6 +140,37 @@ function validateRevenueBreakdownRow(row, symbol) {
   }
 }
 
+const estimatePeriodTypes = new Set(['AUTO', 'QUARTERLY', 'SEMI_ANNUAL', 'ANNUAL']);
+const estimateSuffixes = Object.freeze({ QUARTERLY: /^Q[1-4]$/, SEMI_ANNUAL: /^H[12]$/, ANNUAL: /^FY$/ });
+function validateFinancialEstimates(rows, symbol) {
+  check(rows.length === 1, 'A saved estimate page must contain one aggregate row.');
+  const row = rows[0];
+  check(typeof row.symbol === 'string' && row.symbol.length <= 32 && /^[A-Z0-9_]+\.[A-Za-z0-9_.-]+$/.test(row.symbol) &&
+    row.symbol === (symbol ?? row.symbol), 'A saved estimate row has the wrong symbol.');
+  check(estimatePeriodTypes.has(row.period_type), 'Invalid estimate period type.');
+  check(typeof row.currency === 'string' && /^[A-Z]{1,10}$/.test(row.currency), 'Invalid estimate currency.');
+  const seen = new Set();
+  for (const key of ['historical_estimates', 'future_estimates']) {
+    check(Array.isArray(row[key]) && row[key].length <= 20, 'Invalid estimate rows.');
+    for (const item of row[key]) {
+      check(object(item), 'Invalid estimate row.');
+      earningsWhole(item.fiscal_year, 1000, 9999, 'Invalid estimate fiscal year.');
+      earningsWhole(item.fiscal_quarter, 1, 4, 'Invalid estimate fiscal quarter.');
+      check(typeof item.period_str === 'string', 'Invalid estimate period.');
+      const match = /^(\d{4})\/(Q[1-4]|H[12]|FY)$/.exec(item.period_str);
+      check(match && Number(match[1]) === item.fiscal_year, 'Invalid estimate period year.');
+      const suffix = match[2];
+      if (suffix.startsWith('Q')) check(Number(suffix.slice(1)) === item.fiscal_quarter, 'Invalid estimate fiscal quarter.');
+      if (row.period_type !== 'AUTO') check(estimateSuffixes[row.period_type].test(suffix), 'Invalid estimate period family.');
+      check(item.currency === row.currency, 'Estimate currency mismatch.');
+      check(revenueDecimal(item.actual_value) && revenueDecimal(item.consensus_mean), 'Invalid estimate decimal.');
+      earningsWhole(item.num_analysts, 0, Number.MAX_SAFE_INTEGER, 'Invalid estimate analyst count.');
+      check(!seen.has(item.period_str), 'Duplicate estimate period.');
+      seen.add(item.period_str);
+    }
+  }
+}
+
 const earningsPublicationTypes = new Set([0, 1, 2]);
 const historyDecimals = ['predict_vola_ratio_newest', 'predict_vola_ratio_highest', 'predict_vola_val_newest',
   'predict_vola_val_highest', 'option_iv_crush', 'option_strike_date_iv_crush', 'open_price', 'close_price',
@@ -325,6 +356,7 @@ export async function readResearchPage(file) {
     rows.forEach(row => validateDividendStatisticsRow(row, symbol));
   }
   if (operation === 'read.revenue-breakdown') rows.forEach(row => validateRevenueBreakdownRow(row, symbol));
+  if (operation === 'read.financial-estimates') validateFinancialEstimates(rows, symbol);
   if (operation === 'read.earnings-price-history') validateEarningsPriceHistory(rows, symbol);
   if (operation === 'read.economic-calendar') check(rows.every(row =>
     row.star >= 0 && row.star <= 5 && row.timestamp >= 0 && row.timestamp <= 8.64e12 &&

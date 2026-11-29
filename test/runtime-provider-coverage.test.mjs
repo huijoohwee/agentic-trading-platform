@@ -2,6 +2,7 @@ import { securitiesTradeTopics, cryptoReportTopics } from 'agentic-gateway/conne
 import { simulatorSpecs } from '../runtime/moomoo-simulator-read.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import catalog from 'agentic-gateway/connectors/moomoo-catalog.json' with { type: 'json' };
 import { marketRestSpecs } from '../runtime/moomoo-market-rest.mjs';
 import { researchMapping } from '../runtime/moomoo-research.mjs';
@@ -43,9 +44,10 @@ test('mapped reads cover the MCP market family and reviewed REST projections', (
   assert.ok(summary.mapped_operations.includes('read.quote-stream'));
   assert.ok(summary.mapped_operations.includes('read.dividend-statistics'));
   assert.ok(summary.mapped_operations.includes('read.revenue-breakdown'));
+  assert.ok(summary.mapped_operations.includes('read.financial-estimates'));
   assert.ok(summary.mapped_operations.includes('read.earnings-price-history'));
   assert.ok(summary.mapped_operations.includes('read.earnings-price-move'));
-  assert.deepEqual(summary.rest_only_mapped, ['calendar', 'dividend-statistics', 'influencer', 'macro', 'etf', 'event-contract', 'crypto-market', 'stock-connect', 'chip-cbbc']);
+  assert.deepEqual(summary.rest_only_mapped, ['calendar', 'financial-estimates', 'dividend-statistics', 'influencer', 'macro', 'etf', 'event-contract', 'crypto-market', 'stock-connect', 'chip-cbbc']);
   assert.ok(summary.excluded.includes('trading') && summary.excluded.includes('crypto-trading'));
   const calendar = providerCoverage.find(entry => entry.id === 'calendar');
   assert.equal(calendar.transport, 'REST');
@@ -57,6 +59,25 @@ test('mapped reads cover the MCP market family and reviewed REST projections', (
   assert.deepEqual(Object.keys(researchRestTools).filter(operation => !analyst.operations.includes(operation)), []);
   assert.equal(Object.keys(researchRestTools).length, 13);
   for (const operation of Object.keys(researchRestTools)) assert(summary.mapped_operations.includes(operation));
+});
+
+test('the outstanding-query register maps only financial estimates and reconciles candidate totals', () => {
+  const csv = readFileSync(new URL('../qualification/moomoo/outstanding-market-queries.csv', import.meta.url), 'utf8').trim();
+  const rows = csv.split(/\r?\n/).slice(1).map(line => Array.from(line.matchAll(/"((?:[^"]|"")*)"/g), match => match[1].replaceAll('""', '"')));
+  assert.equal(rows.length, 238);
+  assert.ok(rows.every(row => row.length === 17));
+  assert.equal(rows.filter(row => row[2] === 'mapped').length, 63);
+  const candidates = rows.filter(row => row[2] === 'candidate');
+  assert.equal(candidates.length, 175);
+  assert.equal(candidates.filter(row => row[0] === 'REST').length, 136);
+  assert.equal(candidates.filter(row => row[0] === 'MCP').length, 39);
+  const estimate = rows.find(row => row[1] === 'GET /api/v1.0/quote/{symbol}/financials/estimate');
+  assert.deepEqual([estimate[2], estimate[6], estimate[7], estimate[8], estimate[16]],
+    ['mapped', 'quote_financials_estimate', 'Signed local market REST fixture', 'quote:read', '90886725aa58265d4f9f34d285670d6b642e0c2b']);
+  for (const slug of ['earnings-card', 'jp-performance-progress']) {
+    const candidate = rows.find(row => row[1] === 'GET /api/v1.0/quote/{symbol}/financials/' + slug);
+    assert.equal(candidate[2], 'candidate');
+  }
 });
 
 test('ARK coverage is derived from the pinned Gateway catalog and descriptors', () => {
@@ -147,12 +168,23 @@ test('pinned route inventory reconciles aliases, transport-specific evidence and
     ['mapped', 'REST', ['read.dividend-statistics'], []]);
   assert.equal(dividendFamily.sources[0].path, 'api/quote/corporate-actions/quote-corporate-actions-dividend-statistics.md');
   assert.equal(dividendFamily.sources[0].sha256, '78162ac884ef9ca1f0323205e1a79c66546eec641fc753652803534b257320e9');
+  const estimateFamily = providerCoverage.find(entry => entry.id === 'financial-estimates');
+  assert.deepEqual([estimateFamily.status, estimateFamily.transport, [...estimateFamily.operations], [...estimateFamily.mcp]],
+    ['mapped', 'REST', ['read.financial-estimates'], []]);
+  assert.equal(estimateFamily.sources[0].path, 'api/quote/financials/quote-financials-estimate.md');
+  assert.equal(estimateFamily.sources[0].sha256, '7bec9dd5ab9bf0d3b81ff0b59e822c1ca087d406424cdde6f5b9db6d4cfd7dac');
+  const estimateRoute = on('REST').find(row => row.label === 'GET /api/v1.0/quote/{symbol}/financials/estimate');
+  assert.deepEqual([estimateRoute.status, estimateRoute.scope, estimateRoute.evidence],
+    ['mapped', 'quote:read', 'Signed local market REST fixture']);
+  assert.match(estimateRoute.units, /historical and future analyst estimates/);
+  assert.match(estimateRoute.units, /exact actual and consensus decimal text/);
+  assert.equal(on('MCP').find(row => row.label === 'quote_financials_estimate'), undefined);
   const dividendRoute = on('REST').find(row => row.label === 'GET /api/v1.0/quote/{symbol}/corporate-actions/dividend-statistics');
   assert.deepEqual([dividendRoute.status, dividendRoute.scope, dividendRoute.evidence],
     ['mapped', 'quote:read', 'Signed local market REST fixture']);
   assert.match(dividendRoute.units, /newest-first annual per-share amounts/);
   assert.equal(on('MCP').find(row => row.label === 'quote_corporate_actions_dividend_statistics'), undefined);
-  assert.equal(coverageSummary(providerCoverageForCatalog(catalog)).families, 32);
+  assert.equal(coverageSummary(providerCoverageForCatalog(catalog)).families, 33);
   for (const [transport, label] of [['REST', 'GET /api/v1.0/quote/{symbol}/corporate-actions/buybacks'], ['MCP', 'quote_corporate_actions_buybacks']]) {
     const buybacks = on(transport).find(row => row.label === label);
     assert.equal(buybacks.status, 'mapped', transport);

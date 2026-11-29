@@ -61,6 +61,13 @@ const distributionAmounts = ['in', 'out'].flatMap(side =>
   ['super', 'big', 'mid', 'small'].map(size => 'capital_' + side + '_' + size));
 const flowAmounts = ['in_flow', 'main_in_flow', 'super_in_flow', 'big_in_flow', 'mid_in_flow', 'sml_in_flow'];
 const optionalFlow = ['main_deal_ratio', 'acc_main_in_flow'];
+const estimateDisplayRow = {
+  columns: ['fiscal_year', 'fiscal_quarter', 'period_str', 'actual_value', 'consensus_mean', 'num_analysts', 'currency'],
+  integers: ['fiscal_year', 'fiscal_quarter', 'num_analysts'],
+  text: ['period_str', 'currency'],
+  decimalText: ['actual_value', 'consensus_mean'],
+  rowLimit: 20,
+};
 const marketColumns = {
   ...Object.fromEntries(Object.entries(arkTools).map(([operation, tool]) => [operation, arkColumns(tool)])),
   ...Object.fromEntries(Object.entries(researchRestTools).map(([operation, tool]) =>
@@ -123,6 +130,9 @@ const marketColumns = {
     decimalText: ['buy_back_money', 'percentage', 'high_price', 'low_price', 'cumulative_percentage',
       'value_floor', 'value_ceiling', 'price_floor', 'price_ceiling'], rowLimit: 50, paged: true, cursorLimit: 1000,
     optionalTotal: true },
+  'read.financial-estimates': { columns: ['symbol', 'period_type', 'currency', 'historical_estimates', 'future_estimates'],
+    text: ['symbol', 'period_type', 'currency'], rowLimit: 1,
+    nested: { historical_estimates: estimateDisplayRow, future_estimates: estimateDisplayRow } },
   'read.revenue-breakdown': { columns: ['symbol', 'period', 'currency_code', 'breakdown_list', 'screen_date_list'], rowLimit: 1,
     text: ['symbol', 'period', 'currency_code'],
     nested: {
