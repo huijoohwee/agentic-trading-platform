@@ -94,6 +94,10 @@ export const providerCoverage = Object.freeze([
     [source('api/quote/corporate-actions/dividends.md', '8d1688ba5a6003fe96da5c6a002fbd1c32f403b84a8076d7f7bc2db95b1b54ed'),
      source('api/quote/calendar/dividend-calendar.md', '9f3934f9f54e21417f2627b15c424733b90a085d7ab3a81716d3a25610fc0c0d')],
     'MCP and REST fixtures cover per-symbol statements. The REST dividend calendar lists securities for a market and ex-date.'),
+  family('stock-splits', 'Stock splits and consolidations', 'mapped', 'MCP+REST',
+    ['read.stock-splits'], ['quote_corporate_actions_stock_splits'],
+    [source('api/quote/corporate-actions/splits.md', '7d12c2a21d54880452b1c0f802c4216e89c1306cd650f3709fe47fc364cc036b')],
+    'MCP and REST fixtures cover the per-symbol Hong Kong split and consolidation events: reform type, free-text rate, decision and ex-date clocks, par value and post-effect share decimals, and optional temporary and simultaneous trading windows.'),
   family('holders', 'Main shareholders', 'mapped', 'MCP+REST',
     ['read.holders'], [],
     [source('api/quote/shareholders/overview.md', '522a012101fe093cf4faca3bf79de297c8a6e3e54e0e8195ce078a343e978ed4'),
@@ -206,6 +210,7 @@ const stockScreenEvidence = { evidence: 'Signed local stock-screen fixture',
 const sessionMcpNames = new Set(Object.values(sessionTools));
 const capitalMcpNames = new Set(['quote_capital_distribution', 'quote_capital_flow_history']);
 const consensusMcpNames = new Set(['quote_research_analyst_consensus']);
+const corporateMcpNames = new Set(['quote_corporate_actions_stock_splits']);
 const marketFixture = units => ({ evidence: 'Signed local market REST fixture', units });
 const researchRestEvidence = Object.entries(researchRestTools).map(([, tool]) => {
   const descriptor = describeMoomooResearch(tool);
@@ -237,6 +242,7 @@ const reviewedRest = new Map([
   ['GET /api/v1.0/quote/{symbol}/capital-distribution', marketFixture('Native-currency inflow and outflow by trade size, update time in Unix milliseconds')],
   ['GET /api/v1.0/quote/{symbol}/capital-flow/history', marketFixture('Native-currency net flows by period, source ratio when reported and backward cursor in Unix milliseconds')],
   ['GET /api/v1.0/quote/{symbol}/research/analyst-consensus', marketFixture('Reported integer rating scale, ratio and price fields, optional analyst count and seconds-level update clock')],
+  ['GET /api/v1.0/quote/{symbol}/corporate-actions/splits', marketFixture('Reform type, free-text rate, decision and ex-date clocks, par value and post-effect share decimals, optional trading windows and integer trade unit')],
   ['GET /api/v1.0/quote/dividend-calendar', marketFixture('Security-market ex-date, record date, payment date and original dividend statement')],
   ['GET /api/v1.0/quote/economic-calendar/list', marketFixture('UTC+8 calendar date, publication time in Unix seconds, source values and importance rating')],
   [screenPath, stockScreenEvidence],
@@ -338,6 +344,7 @@ function disposition(methodPath, topic, name) {
   if (sessionMcpNames.has(name) && reviewedRest.has(methodPath)) return ['mapped', 'quote:read', 'Signed local session MCP fixture'];
   if (capitalMcpNames.has(name) && reviewedRest.has(methodPath)) return ['mapped', 'quote:read', 'Signed local capital MCP fixture'];
   if (consensusMcpNames.has(name) && reviewedRest.has(methodPath)) return ['mapped', 'quote:read', 'Signed local analyst-consensus MCP fixture'];
+  if (corporateMcpNames.has(name) && reviewedRest.has(methodPath)) return ['mapped', 'quote:read', 'Signed local stock-splits MCP fixture'];
   if (name && researchMcpNames.has(name) && reviewedRest.has(methodPath)) {
     return ['mapped', path.startsWith('/api/v1.0/news/') ? 'review news access' : 'quote:read', 'Signed local MCP research fixture'];
   }
@@ -360,7 +367,7 @@ export function routeInventory(catalog) {
     const methodPath = name ? sources[0].http : label;
     const [status, scope, evidence] = disposition(methodPath, transport === 'Push' ? label : null, name);
     const units = transport === 'REST' ? (reviewedRest.get(methodPath) ?? simulationRoutes.get(methodPath))?.units
-      : name === 'quote_stock_screen' ? stockScreenEvidence.units : (researchMcpNames.has(name) || sessionMcpNames.has(name) || capitalMcpNames.has(name) || consensusMcpNames.has(name)) ? reviewedRest.get(methodPath)?.units : undefined;
+      : name === 'quote_stock_screen' ? stockScreenEvidence.units : (researchMcpNames.has(name) || sessionMcpNames.has(name) || capitalMcpNames.has(name) || consensusMcpNames.has(name) || corporateMcpNames.has(name)) ? reviewedRest.get(methodPath)?.units : undefined;
     return { ...route, status, scope, evidence, units: units ?? 'See source field definitions' };
   });
 }

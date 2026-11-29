@@ -233,6 +233,36 @@ test('analyst consensus binds the symbol, preserves the rating scale, ratios, pr
     calls => assert.equal(calls.length, 0)), /INVALID_PARAMETER/);
 });
 
+test('stock splits bind the symbol, preserve exact par value and share decimals, reform type and date clocks, and propagate provider errors', async t => {
+  const inputs = { symbol: 'HK.00700' };
+  const split = { dir_deci_pub_date: 1395158400, dir_deci_pub_date_str: '2014-03-19', reform_type: 'SPLIT', rate: '1->5',
+    ex_date: 1400083200, ex_date_str: '2014-05-15', sm_deci_date: 1399996800, sm_deci_date_str: '2014-05-14',
+    event_status: 'Plan Implementation', scheme_statement: 'Each existing share split into five subdivided shares.',
+    new_par_value: 0.00002, temp_share_code: '02988', temp_share_abbr_name: 'Tencent', new_trade_unit: 100,
+    shares_after_effect: 9319999970, temp_trade_begin_date: 1400083200, temp_trade_begin_date_str: '2014-05-15',
+    simul_trade_begin_date: 1400083200, simul_trade_begin_date_str: '2014-05-15',
+    simul_trade_end_date: 1400169600, simul_trade_end_date_str: '2014-05-16' };
+  const result = await researchRead(t, 'read.stock-splits', inputs, { ret_code: 0, data: { split_list: [split] } },
+    calls => assert.deepEqual(calls.map(c => c.url), ['https://webapi.moomoo.com/api/v1.0/quote/HK.00700/corporate-actions/splits']));
+  assert.equal(result.rows.length, 1);
+  assert.equal(result.rows[0].symbol, 'HK.00700');
+  assert.equal(result.rows[0].reform_type, 'SPLIT');
+  assert.equal(result.rows[0].rate, '1->5');
+  assert.equal(result.rows[0].new_par_value, '0.00002');
+  assert.equal(result.rows[0].shares_after_effect, '9319999970');
+  assert.equal(result.rows[0].ex_date, 1400083200);
+  assert.equal(result.rows[0].ex_date_str, '2014-05-15');
+  assert.equal(result.rows[0].new_trade_unit, 100);
+  assert.equal(result.pagination, undefined);
+  const empty = await researchRead(t, 'read.stock-splits', inputs, { ret_code: 0, data: { split_list: [] } });
+  assert.deepEqual(empty.rows, []);
+  await assert.rejects(researchRead(t, 'read.stock-splits', inputs, { ret_code: -3 }), /INVALID_PARAMETER/);
+  await assert.rejects(researchRead(t, 'read.stock-splits', inputs, { ret_code: -7 }), /INVALID_SYMBOL/);
+  await assert.rejects(researchRead(t, 'read.stock-splits', inputs, { ret_code: -2 }), /PROVIDER_ERROR/);
+  await assert.rejects(researchRead(t, 'read.stock-splits', { symbol: 'no symbol' }, {},
+    calls => assert.equal(calls.length, 0)), /INVALID_PARAMETER/);
+});
+
 test('rank reads return the provider cursor, refuse a repeated cursor and preserve an empty final page', async t => {
   const row = { code: 'HK.00700', name: 'Fixture' };
   for (const field of researchMapping.operations['read.rank'].numeric) row[field] = '1.200';

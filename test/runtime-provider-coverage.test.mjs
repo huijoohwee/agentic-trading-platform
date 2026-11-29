@@ -117,7 +117,7 @@ test('pinned route inventory reconciles aliases, transport-specific evidence and
     assert.match(route.units, /Documented fields:/, operation);
     assert.equal(route.evidence, 'Signed local market REST fixture', operation);
   }
-  assert.equal(on('MCP').filter(row => row.status === 'mapped').length, 32);
+  assert.equal(on('MCP').filter(row => row.status === 'mapped').length, 33);
   for (const [transport, label] of [['REST', 'GET /api/v1.0/quote/{symbol}/research/analyst-consensus'], ['MCP', 'quote_research_analyst_consensus']]) {
     const consensus = on(transport).find(row => row.label === label);
     assert.equal(consensus.status, 'mapped', transport);
@@ -126,6 +126,14 @@ test('pinned route inventory reconciles aliases, transport-specific evidence and
   }
   assert.equal(on('MCP').find(row => row.label === 'quote_research_analyst_consensus').evidence, 'Signed local analyst-consensus MCP fixture');
   assert.equal(on('REST').find(row => row.label === 'GET /api/v1.0/quote/{symbol}/research/analyst-consensus').evidence, 'Signed local market REST fixture');
+  for (const [transport, label] of [['REST', 'GET /api/v1.0/quote/{symbol}/corporate-actions/splits'], ['MCP', 'quote_corporate_actions_stock_splits']]) {
+    const splits = on(transport).find(row => row.label === label);
+    assert.equal(splits.status, 'mapped', transport);
+    assert.equal(splits.scope, 'quote:read', transport);
+    assert.match(splits.units, /post-effect share decimals/, transport);
+  }
+  assert.equal(on('MCP').find(row => row.label === 'quote_corporate_actions_stock_splits').evidence, 'Signed local stock-splits MCP fixture');
+  assert.equal(on('REST').find(row => row.label === 'GET /api/v1.0/quote/{symbol}/corporate-actions/splits').evidence, 'Signed local market REST fixture');
   const dual = on('MCP').filter(row => row.evidence === 'Signed local MCP research fixture');
   assert.equal(dual.length, Object.keys(researchTools).length);
   for (const row of dual) {
