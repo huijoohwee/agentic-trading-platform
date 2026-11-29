@@ -11,6 +11,7 @@ const restOnly = {
   'read.dividend-calendar': 'rest_dividend_calendar',
   'read.dividend-statistics': 'quote_corporate_actions_dividend_statistics',
   'read.economic-calendar': 'rest_economic_calendar_list',
+  'read.financial-estimates': 'quote_financials_estimate',
 };
 export function requiresMarketRest(operation, tool) {
   return Object.hasOwn(restOnly, operation) || Object.values(restOnly).includes(tool);

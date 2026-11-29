@@ -25,11 +25,13 @@ test('every reviewed research mapping has named columns, units and a readable em
   for (const name of operations) {
     const schema = researchDisplaySchema[name];
     assert.ok(schema.columns.length && schema.units);
-    const page = await readResearchPage(gateway(name, [], [], schema.paged
+    const rows = name === 'read.financial-estimates' ? [{ symbol: 'US.AAPL', period_type: 'AUTO', currency: 'USD',
+      historical_estimates: [], future_estimates: [] }] : [];
+    const page = await readResearchPage(gateway(name, rows, rows.map(() => ({})), schema.paged
       ? { pagination: { completed: true, next_cursor: null, total: 0, ...(name === 'read.candle-history' && { next_page_token: null, next_time: null }),
           ...(name === 'read.capital-flow-history' && { next_time: null }),
           ...(name === 'read.stock-buybacks' && { next_page_token: null }) } } : {}));
-    assert.deepEqual(page.rows, []);
+    assert.deepEqual(page.rows, rows);
     assert.equal(page.units, schema.units);
   }
 });
@@ -283,6 +285,69 @@ test('saved revenue breakdown preserves nested exact decimals, fiscal selectors 
     { ...row, screen_date_list: [{ ...row.screen_date_list[0], period_text: 'P\n' }] },
   ]) await assert.rejects(open(invalid), /invalid research result|revenue/i);
   await assert.rejects(readResearchPage(gateway(operation, [row, row], [{}, {}])), /invalid research result/i);
+});
+
+test('saved financial estimates preserve separate historical and future periods, exact decimals and semantic bounds', async () => {
+  const operation = 'read.financial-estimates', schema = researchDisplaySchema[operation], symbol = 'HK.00700';
+  assert.equal(schema.rowLimit, 1);
+  assert.deepEqual(schema.columns, ['symbol', 'period_type', 'currency', 'historical_estimates', 'future_estimates']);
+  for (const key of ['historical_estimates', 'future_estimates']) {
+    assert.equal(schema.nested[key].rowLimit, 20);
+    assert.deepEqual(schema.nested[key].decimalText, ['actual_value', 'consensus_mean']);
+  }
+  const estimate = (year, quarter, period, actual, consensus, analysts = 12) => ({ fiscal_year: year,
+    fiscal_quarter: quarter, period_str: period, actual_value: actual, consensus_mean: consensus,
+    num_analysts: analysts, currency: 'HKD' });
+  const row = { symbol, period_type: 'QUARTERLY', currency: 'HKD', historical_estimates: [
+    estimate(2025, 4, '2025/Q4', '9007199254740993.1000', '-2.5000e-03', 0),
+    estimate(2025, 3, '2025/Q3', '12.3400', '13.4500', 8)],
+    future_estimates: [estimate(2026, 1, '2026/Q1', '14.0000', '15.1250'),
+      estimate(2026, 2, '2026/Q2', '16.0000', '17.2500', 21)] };
+  const open = (changed = row, binding = symbol) => readResearchPage(gateway(operation, [changed], [{}],
+    { market: binding === undefined ? {} : { symbol: binding } }));
+  const page = await open();
+  assert.deepEqual(page.rows, [row]);
+  assert.equal(page.symbol, symbol);
+  assert.equal(page.pagination, null);
+  assert.match(page.units, /historical and future analyst estimates/);
+  const empty = await open({ ...row, historical_estimates: [], future_estimates: [] });
+  assert.deepEqual(empty.rows[0].historical_estimates, []);
+  assert.deepEqual(empty.rows[0].future_estimates, []);
+  const automatic = await open({ ...row, period_type: 'AUTO', historical_estimates: [
+    estimate(2025, 4, '2025/FY', '12.0000', '13.0000'),
+    estimate(2025, 4, '2025/H2', '6.0000', '6.5000')], future_estimates: [] });
+  assert.deepEqual(automatic.rows[0].historical_estimates.map(item => item.period_str), ['2025/FY', '2025/H2']);
+  const many = Array.from({ length: 21 }, (_, index) => estimate(2000 + index, 1, (2000 + index) + '/Q1', '1.00', '1.00'));
+  for (const invalid of [
+    { ...row, symbol: 'US.AAPL' }, { ...row, symbol: 'hk.00700' }, { ...row, period_type: 'quarterly' },
+    { ...row, period_type: 'MONTHLY' }, { ...row, currency: 'hkd' }, { ...row, currency: 'X'.repeat(11) },
+    { ...row, historical_estimates: many }, { ...row, future_estimates: many },
+    { ...row, historical_estimates: [{ ...row.historical_estimates[0], fiscal_year: 999 }] },
+    { ...row, historical_estimates: [{ ...row.historical_estimates[0], fiscal_year: 10000 }] },
+    { ...row, historical_estimates: [{ ...row.historical_estimates[0], fiscal_year: 2025.5 }] },
+    { ...row, historical_estimates: [{ ...row.historical_estimates[0], fiscal_quarter: 0 }] },
+    { ...row, historical_estimates: [{ ...row.historical_estimates[0], fiscal_quarter: 5 }] },
+    { ...row, historical_estimates: [{ ...row.historical_estimates[0], period_str: '2025/Q5' }] },
+    { ...row, historical_estimates: [{ ...row.historical_estimates[0], period_str: '2025/H3' }] },
+    { ...row, historical_estimates: [{ ...row.historical_estimates[0], period_str: '2025/q4' }] },
+    { ...row, historical_estimates: [{ ...row.historical_estimates[0], period_str: '2024/Q4' }] },
+    { ...row, historical_estimates: [{ ...row.historical_estimates[0], period_str: '2025/Q3' }] },
+    { ...row, period_type: 'ANNUAL' }, { ...row, period_type: 'SEMI_ANNUAL' },
+    { ...row, historical_estimates: [{ ...row.historical_estimates[0], currency: 'USD' }] },
+    { ...row, historical_estimates: [{ ...row.historical_estimates[0], currency: 'hkd' }] },
+    { ...row, historical_estimates: [{ ...row.historical_estimates[0], actual_value: 1.25 }] },
+    { ...row, historical_estimates: [{ ...row.historical_estimates[0], consensus_mean: 1.5 }] },
+    { ...row, historical_estimates: [{ ...row.historical_estimates[0], actual_value: '1e999' }] },
+    { ...row, historical_estimates: [{ ...row.historical_estimates[0], consensus_mean: '9'.repeat(97) }] },
+    { ...row, historical_estimates: [{ ...row.historical_estimates[0], num_analysts: -1 }] },
+    { ...row, historical_estimates: [{ ...row.historical_estimates[0], num_analysts: 1.5 }] },
+    { ...row, historical_estimates: [{ ...row.historical_estimates[0], num_analysts: Number.MAX_SAFE_INTEGER + 1 }] },
+    { ...row, historical_estimates: [row.historical_estimates[0], row.historical_estimates[0]] },
+    { ...row, future_estimates: [row.historical_estimates[0]] },
+  ]) await assert.rejects(open(invalid), /invalid research result|estimate|precision/i);
+  await assert.rejects(open(row, 'US.AAPL'), /estimate/i);
+  await assert.rejects(readResearchPage(gateway(operation, [row, row], [{}, {}])), /invalid research result/i);
+  await assert.rejects(readResearchPage(gateway(operation, [], [])), /invalid research result|estimate/i);
 });
 
 test('saved earnings history restores exact schedule values and rejects malformed periods', async () => {

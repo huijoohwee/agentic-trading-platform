@@ -156,6 +156,14 @@ test('running gateway signs current and historical market REST reads, replays th
   };
   const earningsMoveData = { records: [...earningsMoveGroup(2026), ...earningsMoveGroup(2025)],
     overview_recent_period_count: 2, overview_avg_earnings_day_change_pct: '-2.5000e-03' };
+  const estimate = (year, quarter, period, actual, consensus, analysts = 12) => ({ fiscal_year: year,
+    fiscal_quarter: quarter, period_str: period, actual_value: actual, consensus_mean: consensus,
+    num_analysts: analysts, currency: 'HKD' });
+  const estimatesData = { period_type: 'QUARTERLY', currency: 'HKD', historical_estimates: [
+    estimate(2025, 4, '2025/Q4', '9007199254740993.1000', '-2.5000e-03', 0),
+    estimate(2025, 3, '2025/Q3', '12.3400', '13.4500', 8)],
+    future_estimates: [estimate(2026, 1, '2026/Q1', '14.0000', '15.1250'),
+      estimate(2026, 2, '2026/Q2', '16.0000', '17.2500', 21)] };
   const cases = [
     ['read.dividend-calendar', { market: 'US', date: '2026-06-03', page_size: 1, page_flag: 'a/1' }, 'GET',
       'dividend-calendar?market=US&date=2026-06-03&page_size=1&page_flag=a%2F1', null,
@@ -179,6 +187,8 @@ test('running gateway signs current and historical market REST reads, replays th
           { type: 4, item_list: [{ name: 'Region A', main_oper_income: '123456789.0000', ratio: '37.5000' }] }],
         screen_date_list: [{ date: 20251231, period_text: '2025/FY', financial_type: 1 },
           { date: 20241231, period_text: '2024/FY', financial_type: 1 }] }],
+    ['read.financial-estimates', { symbol, estimate_type: 'EPS_GAAP', period_type: 'QUARTERLY', hist_count: 2, fut_count: 2 }, 'GET',
+      symbol + '/financials/estimate?estimate_type=EPS_GAAP&period_type=QUARTERLY&hist_count=2&fut_count=2', null, estimatesData],
     ['read.earnings-price-history', { symbol }, 'GET',
       symbol + '/financials/earnings-price-history', null, earningsHistoryData],
     ['read.earnings-price-move', { symbol, count: 2, overview_count: 2 }, 'GET',
@@ -414,4 +424,14 @@ test('running gateway signs current and historical market REST reads, replays th
   assert.equal(revenue.breakdown_list[0].item_list[0].main_oper_income, '9007199254740993.1000');
   assert.equal(revenue.breakdown_list[0].item_list[0].ratio, '62.5000');
   assert.deepEqual(revenue.screen_date_list.map(row => [row.date, row.financial_type]), [[20251231, 1], [20241231, 1]]);
+  const estimates = pages['read.financial-estimates'];
+  assert.equal(estimates.length, 1);
+  assert.equal(estimates[0].symbol, symbol);
+  assert.equal(estimates[0].period_type, 'QUARTERLY');
+  assert.equal(estimates[0].currency, 'HKD');
+  assert.equal(estimates[0].historical_estimates.length, 2);
+  assert.equal(estimates[0].future_estimates.length, 2);
+  assert.equal(estimates[0].historical_estimates[0].actual_value, '9007199254740993.1000');
+  assert.equal(estimates[0].historical_estimates[0].consensus_mean, '-2.5000e-03');
+  assert.deepEqual(estimates[0].future_estimates.map(row => row.period_str), ['2026/Q1', '2026/Q2']);
 });
