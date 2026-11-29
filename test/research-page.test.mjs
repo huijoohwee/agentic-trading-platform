@@ -113,6 +113,30 @@ test('saved analyst consensus preserves the rating scale, ratio and price text, 
   await assert.rejects(readResearchPage(gateway(operation, [{ ...row, strong_buy: 0.5 }], [{}])), /invalid research result/i);
 });
 
+test('saved stock splits preserve exact par value and share decimals, reform type, date clocks and optional trading windows', async () => {
+  const operation = 'read.stock-splits';
+  const row = { symbol: 'HK.00700', reform_type: 'SPLIT', rate: '1->5', event_status: 'Plan Implementation',
+    scheme_statement: 'Each existing share split into five subdivided shares.',
+    dir_deci_pub_date: 1395158400, dir_deci_pub_date_str: '2014-03-19', ex_date: 1400083200, ex_date_str: '2014-05-15',
+    sm_deci_date: 1399996800, sm_deci_date_str: '2014-05-14', new_par_value: '0.00002', shares_after_effect: '9319999970',
+    new_trade_unit: 100, temp_share_code: '02988', temp_share_abbr_name: 'Tencent',
+    temp_trade_begin_date: 1400083200, temp_trade_begin_date_str: '2014-05-15',
+    simul_trade_begin_date: 1400083200, simul_trade_begin_date_str: '2014-05-15',
+    simul_trade_end_date: 1400169600, simul_trade_end_date_str: '2014-05-16' };
+  const page = await readResearchPage(gateway(operation, [row], [{}]));
+  assert.equal(page.rows[0].reform_type, 'SPLIT');
+  assert.equal(page.rows[0].new_par_value, '0.00002');
+  assert.equal(page.rows[0].shares_after_effect, '9319999970');
+  assert.equal(page.rows[0].ex_date, 1400083200);
+  assert.equal(page.rows[0].ex_date_str, '2014-05-15');
+  assert.equal(page.rows[0].new_trade_unit, 100);
+  assert.equal(page.pagination, null);
+  const { temp_trade_begin_date, temp_trade_begin_date_str, simul_trade_begin_date, simul_trade_begin_date_str,
+    simul_trade_end_date, simul_trade_end_date_str, ...core } = row;
+  assert.equal(Object.hasOwn((await readResearchPage(gateway(operation, [core], [{}]))).rows[0], 'simul_trade_end_date'), false);
+  await assert.rejects(readResearchPage(gateway(operation, [{ ...row, new_par_value: 0.00002 }], [{}])), /invalid research result/i);
+});
+
 test('saved candle history distinguishes backward timestamps from opaque tokens and rejects conflicting continuations', async () => {
   const token = '01'.repeat(24);
   const operation = 'read.candle-history';

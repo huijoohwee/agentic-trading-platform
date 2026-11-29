@@ -95,6 +95,17 @@ export async function verifySavedResearch(page, calendar) {
   await view.getByText(consensus.average, { exact: true }).waitFor();
   await view.getByText(String(consensus.update_time), { exact: true }).waitFor();
   await view.getByText(consensus.update_time_str, { exact: true }).waitFor();
+  const splits = { symbol: 'HK.00700', reform_type: 'SPLIT', rate: '1->5', event_status: 'Plan Implementation',
+    scheme_statement: 'Each existing share split into five subdivided shares.',
+    dir_deci_pub_date: 1395158400, dir_deci_pub_date_str: '2014-03-19', ex_date: 1400083200, ex_date_str: '2014-05-15',
+    sm_deci_date: 1399996800, sm_deci_date_str: '2014-05-14', new_par_value: '0.00002', shares_after_effect: '9319999970',
+    new_trade_unit: 100, temp_share_code: '02988', temp_share_abbr_name: 'Tencent' };
+  await select({ status: 'OK', ledger_revision: 2, provenance: { source: 'PROVIDER', provider: 'splits-fixture', operation: 'read.stock-splits' },
+    data: { at: 1800000000000, source: 'AUTHENTICATED_ADAPTER', rows: [splits], decimals: [{}] } });
+  await view.getByText('HK.00700 · ' + splits.ex_date, { exact: true }).click();
+  await view.getByText(splits.shares_after_effect, { exact: true }).waitFor();
+  await view.getByText(splits.new_par_value, { exact: true }).waitFor();
+  await view.getByText(splits.ex_date_str, { exact: true }).waitFor();
   const rows = Array.from({ length: 11 }, (_, i) => ({ symbol: 'HK.' + i, name: 'Example ' + i,
     factors: [{ factor: 'market_cap', raw: '9007199254740993', value: '9007199254740.993' }] }));
   const result = { status: 'OK', ledger_revision: 2, provenance: { source: 'PROVIDER', provider: 'screen-fixture', operation: 'read.stock-screen' },

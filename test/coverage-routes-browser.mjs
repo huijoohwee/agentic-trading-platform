@@ -76,7 +76,7 @@ export async function verifyRouteViews(page) {
   }
   await family.getByRole('button', { name: 'Next', exact: true }).click();
   await family.getByRole('button', { name: 'Next', exact: true }).click();
-  await family.getByText('25–29 of 29', { exact: true }).waitFor();
+  await family.getByText('25–30 of 30', { exact: true }).waitFor();
   const ark = family.getByRole('row').filter({ hasText: 'ARK market research' }).getByRole('cell').nth(3);
   assert.deepEqual(await ark.locator('code').allTextContents(), providerCoverage.find(entry => entry.id === 'ark-market-research').operations);
   await routes.getByText('1–12 of 389', { exact: true }).waitFor();
