@@ -219,6 +219,11 @@ test('running gateway signs current and historical market REST reads, replays th
           { date: 20241231, period_text: '2024/FY', financial_type: 1 }] }],
     ['read.financial-estimates', { symbol, estimate_type: 'EPS_GAAP', period_type: 'QUARTERLY', hist_count: 2, fut_count: 2 }, 'GET',
       symbol + '/financials/estimate?estimate_type=EPS_GAAP&period_type=QUARTERLY&hist_count=2&fut_count=2', null, estimatesData],
+    ['read.owner-plate', { symbol }, 'GET', symbol + '/owner-plate', null, { sectors: [
+      { name: '富途控股', sc_name: '富途控股', tc_name: '富途控股', plate_code: 'US.LIST2517',
+        plate_name: 'Popular Chinese Concept Stocks', plate_sc_name: '热门中概股', plate_tc_name: '熱門中概股', plate_type: 'CONCEPT' },
+      { name: '富途控股', plate_code: 'US.LIST2260', plate_name: '资本市场', plate_type: 'INDUSTRY' },
+    ] }],
     ['read.earnings-card', { symbol, currency_code: 'HKD' }, 'GET',
       symbol + '/financials/earnings-card?currency_code=HKD', null, earningsCardData],
     ['read.jp-performance-progress', { symbol: jpSymbol }, 'GET',
@@ -455,6 +460,10 @@ test('running gateway signs current and historical market REST reads, replays th
   assert.deepEqual(pages['read.depth'].map(row => row.exchange), ['A', 'B']); assert.equal(pages['read.depth'][0].bids[0].volume, '12.80');
   assert.deepEqual(pages['read.tape'].map(row => row.sequence), ['7647056964060558023', '7647056964060558022']);
   assert.equal(pages['read.candles'][0].close, '345.000'); assert.equal(pages['read.candles'][0].ktype, 26);
+  assert.deepEqual(pages['read.owner-plate'].map(row => [row.symbol, row.plate_code, row.plate_type]),
+    [[symbol, 'US.LIST2517', 'CONCEPT'], [symbol, 'US.LIST2260', 'INDUSTRY']]);
+  assert.equal(pages['read.owner-plate'][0].plate_tc_name, '熱門中概股');
+  assert.equal(Object.hasOwn(pages['read.owner-plate'][1], 'sc_name'), false);
   const dividend = pages['read.dividend-statistics'][0];
   assert.equal(dividend.dividend_count, 42);
   assert.equal(dividend.dividend_yield_ttm, '1.2345678901234567');

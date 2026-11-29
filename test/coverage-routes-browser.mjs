@@ -100,6 +100,7 @@ export async function verifyRouteViews(page) {
   for (const [name, operations] of [
     ['Earnings card', ['read.earnings-card']],
     ['Japan fiscal performance progress and revisions', ['read.jp-performance-progress', 'read.jp-performance-revised']],
+    ['Owner plate', ['read.owner-plate']],
   ]) {
     await familySearch.fill(name);
     await family.getByText('1–1 of 1', { exact: true }).waitFor();
@@ -189,6 +190,9 @@ export async function verifyRouteViews(page) {
     await routes.getByRole('cell', { name: tool, exact: true }).click();
     await routes.getByText('quote:read · ' + evidence).waitFor();
   }
+  await routes.getByRole('searchbox', { name: 'Route or tool', exact: true }).fill('owner-plate');
+  await routes.getByRole('cell', { name: 'GET /api/v1.0/quote/{symbol}/owner-plate', exact: true }).click();
+  await routes.getByText('quote:read · Signed local market REST fixture').waitFor();
   await routes.getByRole('searchbox', { name: 'Route or tool', exact: true }).fill('news_search');
   await routes.getByRole('cell', { name: 'news_search', exact: true }).click();
   await routes.getByText('review news access · Signed local MCP research fixture').waitFor();

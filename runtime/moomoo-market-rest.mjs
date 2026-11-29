@@ -12,6 +12,7 @@ const restOnly = {
   'read.dividend-statistics': 'quote_corporate_actions_dividend_statistics',
   'read.economic-calendar': 'rest_economic_calendar_list',
   'read.financial-estimates': 'quote_financials_estimate',
+  'read.owner-plate': 'quote_owner_plate',
   'read.earnings-card': 'quote_financials_earnings_card',
   'read.jp-performance-progress': 'quote_financials_jp_performance_progress',
   'read.jp-performance-revised': 'quote_financials_jp_performance_revised',
