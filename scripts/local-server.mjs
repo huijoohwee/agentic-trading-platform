@@ -3,7 +3,7 @@ import { extname } from 'node:path';
 
 export async function serveAssets(
   port,
-  { assets, documentPolicy, resourcePolicy, practiceDirectory, runtimeApi, observerConfig }
+  { assets, revisionHeaders = {}, documentPolicy, resourcePolicy, practiceDirectory, runtimeApi, observerConfig }
 ) {
   const types = {
     '.html': 'text/html',
@@ -60,6 +60,7 @@ export async function serveAssets(
       return;
     }
     response.writeHead(200, {
+      ...revisionHeaders,
       'Content-Type': (types[extname(path)] ?? 'text/plain') + '; charset=utf-8',
       'Cache-Control': 'no-store',
       'X-Content-Type-Options': 'nosniff',

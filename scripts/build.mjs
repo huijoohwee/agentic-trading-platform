@@ -90,7 +90,7 @@ const pins = [
       'site/panel-section.js', 'site/panel-section.css', 'site/toolbar-icons.js', 'site/icons.json', 'site/key-type-value.js', 'site/floating-panel.js', 'site/floating-panel.css', 'site/hover.css',
       'site/skills-commands.js', 'site/skills-commands.css', 'site/collection-layout.js', 'site/toolbar.css'] },
   { repo: 'agentic-os', prefix: 'os', revision: ownerRevisions['agentic-os'],
-    digest: '95ae3322b49b5ae1475b692c477fbf5e9b33e5fafb2d23656b0c76ddc3889869',
+    digest: 'f4c81c5c8f1644e22ffa5f1889b745800796e54ebcf643688b4be01eae6d8ffa',
     paths: ['LICENSE', 'catalog/invocation.json', 'skills/trading/SKILL.md'] },
 ];
 
