@@ -41,11 +41,12 @@ export const providerCoverage = Object.freeze([
     [source('api/quote/calendar/earnings-calendar.md', '36da3343d16f677f29c49f8194f6c645b5ce273bda0ccc2a1c442c8f29bf4bc2')],
     'REST-only (no MCP tool). Market-local dates, Unix-microsecond publication time, session and null estimates preserved; ≤7-day inclusive window.'),
   family('capital-flow', 'Capital flow', 'mapped', 'MCP+REST',
-    ['read.capital-flow', 'read.capital-distribution', 'read.capital-flow-history'], ['quote_capital_flow'],
+    ['read.capital-flow', 'read.capital-distribution', 'read.capital-flow-history'],
+    ['quote_capital_flow', 'quote_capital_distribution', 'quote_capital_flow_history'],
     [source('api/quote/capital-flow/capital-flow.md', 'a8c76263322142d6e38eb2e9618af70aec950ce6ebb66aa4bff62565405b0458'),
      source('api/quote/capital-flow/capital-distribution.md', '404d289619b6addf82daee3e770927a4a92e1c02e37f2b7caf34709a670e39ab'),
      source('api/quote/capital-flow/capital-flow-history.md', '86f133f76acee218bfce251c403f0dbbe9a27544d6f48df8d56fa69b208ad9d4')],
-    'MCP and REST fixtures cover capital flow. REST fixtures also cover inflow and outflow by trade size and historical flow pages with millisecond cursors.'),
+    'MCP and REST fixtures cover capital flow, inflow and outflow by trade size, and historical flow pages with millisecond cursors. The MCP history read advertises the registered period, window and count selectors and refuses the REST-only cursor.'),
   family('rank', 'Stock screening and rankings', 'mapped', 'MCP+REST',
     ['read.rank', 'read.stock-screen', ...Object.keys(rankingTools)], ['quote_stock_screen'],
     [source('api/quote/screening/stock-screen.md', 'e19263aeea9615a0262950b57df146deffd945ec1fd5ba329057d316008b6f88'),
@@ -199,6 +200,7 @@ const screenPath = 'POST /api/v1.0/quote/stock-screen';
 const stockScreenEvidence = { evidence: 'Signed local stock-screen fixture',
   units: 'Prices and market cap ×1000, valuation multiples ×100000, dividend yield percent ×1000, listing time in seconds. Exact raw integer and decimal text.' };
 const sessionMcpNames = new Set(Object.values(sessionTools));
+const capitalMcpNames = new Set(['quote_capital_distribution', 'quote_capital_flow_history']);
 const marketFixture = units => ({ evidence: 'Signed local market REST fixture', units });
 const researchRestEvidence = Object.entries(researchRestTools).map(([, tool]) => {
   const descriptor = describeMoomooResearch(tool);
@@ -328,6 +330,7 @@ function disposition(methodPath, topic, name) {
   }
   if (name === 'quote_stock_screen' && methodPath === screenPath) return ['mapped', 'quote:read', stockScreenEvidence.evidence];
   if (sessionMcpNames.has(name) && reviewedRest.has(methodPath)) return ['mapped', 'quote:read', 'Signed local session MCP fixture'];
+  if (capitalMcpNames.has(name) && reviewedRest.has(methodPath)) return ['mapped', 'quote:read', 'Signed local capital MCP fixture'];
   if (name && researchMcpNames.has(name) && reviewedRest.has(methodPath)) {
     return ['mapped', path.startsWith('/api/v1.0/news/') ? 'review news access' : 'quote:read', 'Signed local MCP research fixture'];
   }
@@ -350,7 +353,7 @@ export function routeInventory(catalog) {
     const methodPath = name ? sources[0].http : label;
     const [status, scope, evidence] = disposition(methodPath, transport === 'Push' ? label : null, name);
     const units = transport === 'REST' ? (reviewedRest.get(methodPath) ?? simulationRoutes.get(methodPath))?.units
-      : name === 'quote_stock_screen' ? stockScreenEvidence.units : (researchMcpNames.has(name) || sessionMcpNames.has(name)) ? reviewedRest.get(methodPath)?.units : undefined;
+      : name === 'quote_stock_screen' ? stockScreenEvidence.units : (researchMcpNames.has(name) || sessionMcpNames.has(name) || capitalMcpNames.has(name)) ? reviewedRest.get(methodPath)?.units : undefined;
     return { ...route, status, scope, evidence, units: units ?? 'See source field definitions' };
   });
 }

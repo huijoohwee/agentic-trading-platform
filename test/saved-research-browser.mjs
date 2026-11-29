@@ -78,6 +78,14 @@ export async function verifySavedResearch(page, calendar) {
       pagination: { completed: false, next_cursor: String(bar.time_ms), next_time: bar.time_ms } } });
   await view.getByText('US.QQQ · ' + bar.time_ms, { exact: true }).click();
   await view.getByText(flow.in_flow, { exact: true }).waitFor();
+  const dist = { symbol: 'HK.00700', update_time: bar.time_ms, capital_in_super: '9007199254740993.1000',
+    capital_in_big: '1.000', capital_in_mid: '0', capital_in_small: '-2.00',
+    capital_out_super: '3.00', capital_out_big: '4', capital_out_mid: '5.0', capital_out_small: '6.000' };
+  await select({ status: 'OK', ledger_revision: 2, provenance: { source: 'PROVIDER', provider: 'distribution-fixture', operation: 'read.capital-distribution' },
+    data: { at: bar.time_ms + 1, source: 'AUTHENTICATED_ADAPTER', rows: [dist], decimals: [{}] } });
+  await view.getByText('HK.00700', { exact: true }).click();
+  await view.getByText(dist.capital_in_super, { exact: true }).waitFor();
+  await view.getByText(String(dist.update_time), { exact: true }).waitFor();
   const rows = Array.from({ length: 11 }, (_, i) => ({ symbol: 'HK.' + i, name: 'Example ' + i,
     factors: [{ factor: 'market_cap', raw: '9007199254740993', value: '9007199254740.993' }] }));
   const result = { status: 'OK', ledger_revision: 2, provenance: { source: 'PROVIDER', provider: 'screen-fixture', operation: 'read.stock-screen' },

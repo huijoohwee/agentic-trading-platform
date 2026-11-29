@@ -292,7 +292,7 @@ test('analyst rating pages keep provider target text and allow the documented cu
 });
 
 test('Gateway research readers derive their routes, inputs, field types and cursors from descriptors', async t => {
-  assert.equal(Object.keys(researchRestTools).length, 10);
+  assert.equal(Object.keys(researchRestTools).length, 13);
   for (const [operation, tool] of Object.entries(researchRestTools)) {
     const descriptor = describeMoomooResearch(tool), inputs = descriptor.symbol_path ? { symbol: 'US.AAPL' } : {};
     for (const [name, rule] of Object.entries(descriptor.params)) {
