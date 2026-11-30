@@ -139,6 +139,10 @@ export async function assemble({ devDocumentPolicy } = {}) {
       assets.set('owners/' + pin.prefix + '/' + output, body);
     }
   }
+  const tradingProjection = await readFile(join(root, 'skills/trading/INSTRUCTIONS.md'));
+  const tradingSkillAsset = 'owners/os/skills/trading/SKILL.md';
+  if (!tradingProjection.equals(assets.get(tradingSkillAsset))) throw new Error('Trading skill projection differs from its pinned owner');
+  assets.set(tradingSkillAsset, tradingProjection);
   // Both verified owners ship the same token profile. Resolve it once even inside a shadow root.
   const baseCss = 'owners/base/packages/views-react/dist/browser-data-view.css';
   const profile = assets.get('owners/design/profile.css');
