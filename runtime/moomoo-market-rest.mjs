@@ -1,7 +1,8 @@
 import fieldRegister from 'agentic-gateway/connectors/moomoo-fields.json' with { type: 'json' };
-import { arkTools, rankingTools, regionalIpoTools, researchRestTools, researchTools, referenceDataTools, sessionTools } from '../src/moomoo-research-tools.mjs';
+import { arkTools, rankingTools, regionalIpoTools, researchRestTools, researchTools, referenceDataTools, searchDiscoveryTools, sessionTools } from '../src/moomoo-research-tools.mjs';
 import { buildMoomooSessionArguments, buildMoomooCapitalFlowArguments, describeMoomooCapitalFlow, buildMoomooAnalystConsensusArguments, describeMoomooAnalystConsensus, buildMoomooCorporateActionsArguments, describeMoomooCorporateActions, buildMoomooFinancialsArguments, describeMoomooFinancials, buildMoomooValuationArguments, describeMoomooValuation, buildMoomooCalendarArguments, describeMoomooCalendar, buildMoomooMarketRequest, projectMoomooMarketResponse, marketRestRoutes } from 'agentic-gateway/connectors/moomoo-market-rest';
 import { buildMoomooReferenceDataArguments, buildMoomooReferenceDataRequest, describeMoomooReferenceData, projectMoomooReferenceDataResponse, referenceDataRoutes } from 'agentic-gateway/connectors/moomoo-reference-data';
+import { buildMoomooSearchDiscoveryArguments, buildMoomooSearchDiscoveryRequest, describeMoomooSearchDiscovery, projectMoomooSearchDiscoveryResponse, searchDiscoveryRoutes } from 'agentic-gateway/connectors/moomoo-search-discovery';
 import { requireThat, sha } from './core.mjs';
 import { researchMapping } from './moomoo-research.mjs';
 
@@ -10,6 +11,8 @@ const restOnly = {
   ...arkTools, ...rankingTools, ...regionalIpoTools, ...researchRestTools,
   'read.search-quote': referenceDataTools['read.search-quote'],
   'read.historical-info': referenceDataTools['read.historical-info'],
+  'read.search-hot-stocks': searchDiscoveryTools['read.search-hot-stocks'],
+  'read.search-hot-topics': searchDiscoveryTools['read.search-hot-topics'],
   'read.candle-history': 'quote_history_kline',
   'read.dividend-calendar': 'rest_dividend_calendar',
   'read.dividend-statistics': 'quote_corporate_actions_dividend_statistics',
@@ -26,6 +29,7 @@ export function requiresMarketRest(operation, tool) {
 export const marketRestSpecs = Object.fromEntries(Object.entries({
   ...sessionTools,
   ...referenceDataTools,
+  ...searchDiscoveryTools,
   'read.ticker': 'quote_stock_quote', 'read.depth': 'quote_order_book',
   'read.tape': 'quote_rt_ticker', 'read.candles': 'quote_cur_kline', ...restOnly,
   'read.capital-distribution': 'quote_capital_distribution',
@@ -41,7 +45,8 @@ export const marketRestSpecs = Object.fromEntries(Object.entries({
   'read.earnings-price-move': 'quote_financials_earnings_price_move',
   ...Object.fromEntries(Object.entries(researchTools).filter(([operation]) => operation.startsWith('read.company-'))),
 }).map(([operation, tool]) => {
-  const route = Object.hasOwn(referenceDataRoutes, tool) ? referenceDataRoutes[tool] : marketRestRoutes[tool];
+  const route = Object.hasOwn(referenceDataRoutes, tool) ? referenceDataRoutes[tool]
+    : Object.hasOwn(searchDiscoveryRoutes, tool) ? searchDiscoveryRoutes[tool] : marketRestRoutes[tool];
   if (!route) throw Error('Missing market REST route for ' + tool);
   const [method, path] = route.split(' ');
   const spec = { profile, tool, method, path, rows_path: [], pin_inputs: true };
@@ -225,9 +230,28 @@ export function validateReferenceMcpSource(spec, source) {
   visit(source);
 }
 
+const searchDiscoveryMcpProfile = 'moomoo-search-discovery-mcp/v1';
+const searchDiscoveryMcpTools = Object.freeze({
+  'read.community-search': searchDiscoveryTools['read.community-search'],
+});
+export const searchDiscoveryMcpSpecs = Object.fromEntries(Object.entries(searchDiscoveryMcpTools).map(([op, tool]) => [op,
+  { profile: searchDiscoveryMcpProfile, tool, rows_path: [], pin_inputs: true, projection_digest: sha(describeMoomooSearchDiscovery(tool)) }]));
+export const searchDiscoveryMcpMapping = { protocol: '2025-11-25', operations: searchDiscoveryMcpSpecs };
+export function isSearchDiscoveryMcp(operation, spec) {
+  return Object.hasOwn(searchDiscoveryMcpTools, operation) || Object.values(searchDiscoveryMcpTools).includes(spec.tool) || spec.profile === searchDiscoveryMcpProfile;
+}
+export function verifySearchDiscoveryMcp(operation, spec) {
+  requireThat(Object.hasOwn(searchDiscoveryMcpSpecs, operation) && sha(searchDiscoveryMcpSpecs[operation]) === sha(spec), 'INVALID_MAPPING');
+}
+export function searchDiscoveryMcpArguments(spec, inputs, allowed) {
+  const { grant, ...parameters } = inputs;
+  requireThat(allowed.name === spec.tool && allowed.inputs_digest === sha(parameters), 'SCOPE_DENIED');
+  return buildMoomooSearchDiscoveryArguments(spec.tool, parameters);
+}
+
 export const marketRestMapping = { protocol: '1.0', operations: { ...researchMapping.operations, ...marketRestSpecs } };
 export function isMarketRest(spec) {
-  return spec?.profile === profile || spec?.tool && (Object.hasOwn(marketRestRoutes, spec.tool) || Object.hasOwn(referenceDataRoutes, spec.tool));
+  return spec?.profile === profile || spec?.tool && (Object.hasOwn(marketRestRoutes, spec.tool) || Object.hasOwn(referenceDataRoutes, spec.tool) || Object.hasOwn(searchDiscoveryRoutes, spec.tool));
 }
 export function verifyMarketRest(operation, spec, origin) {
   requireThat(Object.hasOwn(marketRestSpecs, operation) && sha(spec) === sha(marketRestSpecs[operation]) &&
@@ -239,9 +263,15 @@ export function marketRequest(spec, inputs, allowed) {
   requireThat(allowed.inputs_digest === sha(parameters), 'SCOPE_DENIED');
   return Object.hasOwn(referenceDataRoutes, spec.tool)
     ? buildMoomooReferenceDataRequest(spec.tool, parameters)
-    : buildMoomooMarketRequest(spec.tool, parameters);
+    : Object.hasOwn(searchDiscoveryRoutes, spec.tool)
+      ? buildMoomooSearchDiscoveryRequest(spec.tool, parameters)
+      : buildMoomooMarketRequest(spec.tool, parameters);
 }
 export function marketPage(spec, parameters, wire) {
+  if (Object.hasOwn(searchDiscoveryRoutes, spec.tool)) {
+    const projected = projectMoomooSearchDiscoveryResponse(spec.tool, parameters, wire);
+    return { rows: projected.rows, decimals: projected.rows.map(() => ({})) };
+  }
   if (Object.hasOwn(referenceDataRoutes, spec.tool)) {
     const projected = projectMoomooReferenceDataResponse(spec.tool, parameters, wire);
     const rows = spec.tool === 'quote_historical_info'
