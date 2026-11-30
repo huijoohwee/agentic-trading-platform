@@ -31,6 +31,20 @@ npm run audit:local -- --playbook desk
 
 Both examples use synthetic adjusted-close history and explicit fixture evidence for the directive, setup trigger, calendar, and order reconciliation. The supplied tickets pass at a maximum of 25 cloud shares and 37 desk shares. A cloud buy limit above its recorded trigger yields REVIEW because the reference leaves the no-chasing distance unresolved. These checks run in the synthetic audit before the existing approval record. Adopting a playbook for guarded paper execution requires a separate policy decision.
 
+### Review position management and entry risk
+
+Choose **Cloud position management** or **Desk position management** in the private audit, load the fixture, then import it. The report shows reconciled positions, current stops, original risk, multiples of original risk, and alerts with their observation time and price basis. The Desk fixture halts entries at an exact 2% daily loss and still displays the stop, second-extension, Wedge Drop, and +5R alerts. The same loss leaves the Cloud entry switch clear.
+
+```sh
+npm run audit:local -- --playbook-pb5 cloud
+fixture_dir=$(mktemp -d)
+npm run audit:local -- --playbook-pb5 desk "$fixture_dir"
+```
+
+The directory argument stores append-only events in the private `playbook-fixtures.sqlite` ledger. Repeating the fixture preserves its revision. A later fixture can append position updates and capital observations while retaining prior events and original risk. Browser archives carry the same evidence for offline restore. Alerts require a supplied observation, and protection is absent between checks.
+
+Fixture loss streaks count consecutive closed playbook positions. Three losses halve otherwise permitted new position shares. Cloud restores full size after two consecutive winners. A hard halt stays in effect after equity recovers. The owner still needs to decide the Cloud stop basis (OD-06), how to rearm hard halts and reset the Desk reduction (OD-08), and the criteria for detecting extensions and tightening stops (OD-09). The fixture supplies explicitly reviewed extension and wedge observations.
+
 ## Paper trading desk
 
 From the decision journal, select **Open paper trading desk**. The chart, market replay and calculations run in first-party code. The default venue has 24 synthetic USD instruments and twelve UTC intervals, including 10m and 3h. The selector also discovers markets installed by the local operator. The footer identifies the venue, data time and transport. The order book and tape show depth, spread, bid/ask pressure and aggressor direction where the source supplies them. Historical pools expose closed candles and volume.

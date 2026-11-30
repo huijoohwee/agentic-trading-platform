@@ -76,6 +76,24 @@ export async function mountAudit(panel) {
         ['Directive', directiveError ?? directive.posture]);
       if (sectors) facts.push(['Sector tiers · ' + sectors.asOfSession,
         sectors.rows.map(row => row.symbol + ' ' + row.tier + ' (' + row.score + ')').join(' · ')]);
+      const management = audit.playbook.management;
+      if (management) {
+        const { killSwitch, positions, protection, ownerDecisions } = management;
+        facts.push(['Entry risk switches', killSwitch.outcome + ' · ' +
+          (killSwitch.triggers.length ? killSwitch.triggers.map(trigger => trigger.reason).join(' · ') : killSwitch.reason)]);
+        if (killSwitch.outcome === 'REDUCE') facts.push(['New position size', (killSwitch.sizeMultiplier * 100) + '% of allowed shares']);
+        for (const position of positions) {
+          const { symbol, stop, originalRisk, rMultiple, stopStatus, reconciled, alerts } = position;
+          facts.push([symbol, reconciled
+            ? 'Stop ' + (stop ?? 'UNKNOWN') + ' · Original risk ' + (originalRisk ?? 'UNKNOWN') + ' USD · ' +
+              (rMultiple === null ? 'R unavailable' : rMultiple.toFixed(2) + 'R') + ' · ' + stopStatus
+            : 'Position evidence requires reconciliation']);
+          for (const alert of alerts)
+            facts.push([alert.trigger, alert.guidance + ' ' + alert.basis + ' observed ' + alert.observedAt + ' · checked ' + alert.checkedAt]);
+        }
+        facts.push(['Protection', protection],
+          ['Open owner decisions', ownerDecisions.map(({ id, item }) => id + ' ' + item).join(' · ')]);
+      }
     }
     for (const decision of audit.decisions) {
       facts.push([decision.id, Object.entries(decision.checks).map(([k,v]) => k + ' ' + v).join(' · ')]);
@@ -130,7 +148,8 @@ export async function mountAudit(panel) {
   const fixtureLabel = document.createElement('label');
   fixtureLabel.textContent = 'Playbook fixture';
   const fixtureSelect = document.createElement('select');
-  for (const [value, name] of [['cloud', 'Cloud'], ['desk', 'Desk']]) {
+  for (const [value, name] of [['cloud', 'Cloud'], ['desk', 'Desk'],
+    ['cloud-pb5', 'Cloud position management'], ['desk-pb5', 'Desk position management']]) {
     const option = document.createElement('option');
     option.value = value;
     option.textContent = name;
@@ -143,8 +162,11 @@ export async function mountAudit(panel) {
   loadFixture.onclick = async () => {
     el('files').disabled = true;
     try {
-      const { playbookFixture } = await import('./playbook-fixture.mjs');
-      const input = await playbookFixture(await baseFixture(), fixtureSelect.value);
+      const [profile, management] = fixtureSelect.value.split('-');
+      const base = await baseFixture();
+      const input = management
+        ? await (await import('./playbook-management-fixture.mjs')).playbookManagementFixture(base, profile)
+        : await (await import('./playbook-fixture.mjs')).playbookFixture(base, profile);
       el('input').value = JSON.stringify(input, null, 2);
       el('feedback').textContent = 'Fixture loaded. Import the run to evaluate and save the evidence.';
     } catch (error) { el('feedback').textContent = error.message; }

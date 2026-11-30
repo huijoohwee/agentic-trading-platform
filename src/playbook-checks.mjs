@@ -21,7 +21,7 @@ export const playbookReadPlan = Object.freeze([
 export async function preparePlaybook(context, input, rows, totals) {
   if (!context || typeof context !== 'object' || Array.isArray(context) ||
       !Object.keys(context).every(key => ['profile', 'profileRevision', 'history', 'calendar',
-        'directive', 'session', 'ordersReconciled', 'positions', 'facts'].includes(key)))
+        'directive', 'session', 'ordersReconciled', 'positions', 'facts', 'management'].includes(key)))
     throw Error('Invalid synthetic playbook context');
   const profile = await playbookProfile(context.profile);
   if (context.profileRevision !== profile.revision) throw Error('Playbook profile revision differs');
@@ -36,11 +36,20 @@ export async function preparePlaybook(context, input, rows, totals) {
   const activeReading = fresh(reading) ? reading : null;
   const activeSectors = fresh(sectors) ? sectors : null;
   const directiveError = await inspectDirective(context.directive, activeReading, activeSectors, profile, input.evaluated_utc);
-  const portfolio = playbookPortfolio(input, rows, totals, context);
+  let management;
+  if (Object.hasOwn(context, 'management')) {
+    if (Object.hasOwn(context, 'positions') && (!context.positions || typeof context.positions !== 'object' ||
+        Array.isArray(context.positions) || Object.keys(context.positions).length))
+      throw Error('PB5 position facts come from the fixture ledger');
+    const { evaluateManagement } = await import('./playbook-management.mjs');
+    management = await evaluateManagement(context.management, { input, rows, totals, profile, completedSession: latest });
+  }
+  const portfolio = playbookPortfolio(input, rows, totals, management ? { ...context, positions: management.positionFacts } : context);
   const observedOrders = rows.IN_Orders.filter(order => marketTime(order.created_utc).day === now.day).length;
   return { profile, reading, sectors, activeReading, activeSectors, directiveError,
-    portfolio, days, now, observedOrders, context,
-    report: { profile, reading, sectors, directive: context.directive ?? null, directiveError } };
+    portfolio, days, now, observedOrders, context, management: management?.report,
+    report: { profile, reading, sectors, directive: context.directive ?? null, directiveError,
+      ...(management && { management: management.report }) } };
 }
 
 function permission(ticket, prepared) {
@@ -142,9 +151,12 @@ export async function preOrderCheck(ticket, input, rows, totals, legacyChecks, p
   const quote = rows.IN_Quotes.find(row => row.symbol_key === ticket.symbol_key && row.ccy === ticket.ccy);
   const sector = sectorPermission(ticket, facts, prepared);
   const regime = permission(ticket, prepared);
-  const sizing = regime.state === 'PASS' && sector.check.state === 'PASS' && facts.kind
+  const kill = ticket.side === 'BUY' ? prepared.management?.killSwitch : null;
+  const entryBlock = kill?.outcome === 'HALT' ? fail(kill.reason) : kill?.outcome === 'REVIEW' ? review(kill.reason) : null;
+  const sizing = !entryBlock && regime.state === 'PASS' && sector.check.state === 'PASS' && facts.kind
     ? playbookSize({ ticket, facts, profile, context, sector: sector.sector, exception: sector.exception,
-        portfolio, totals, fx: input.fx[ticket.ccy], legacy: input.policy, posture: context.directive.posture })
+        portfolio, totals, fx: input.fx[ticket.ccy], legacy: input.policy, posture: context.directive.posture,
+        newPositionMultiplier: kill?.sizeMultiplier ?? 1 })
     : { ...review('SIZING_PREREQUISITE'), size: null };
   const existing = ['R03', 'R04', 'R05', 'R06'].find(name => legacyChecks[name] === 'FAIL') ??
     ['R03', 'R04', 'R05', 'R06'].find(name => legacyChecks[name] !== 'PASS');
@@ -156,7 +168,7 @@ export async function preOrderCheck(ticket, input, rows, totals, legacyChecks, p
     'PB-C04': trigger(ticket, quote, input.evaluated_utc),
     'PB-C05': positive(ticket.stop_price) && ticket.stop_price < ticket.limit_price && text(ticket.exit_plan)
       ? pass('STOP_AND_EXIT_PLAN_RECORDED') : fail('STOP_OR_EXIT_PLAN_MISSING'),
-    'PB-C06': existing ? state(legacyChecks[existing], 'EXISTING_' + existing) : state(sizing.state, sizing.reason),
+    'PB-C06': entryBlock ?? (existing ? state(legacyChecks[existing], 'EXISTING_' + existing) : state(sizing.state, sizing.reason)),
     'PB-C07': reconciliation(ticket, prepared, legacyChecks.R08),
   };
   const record = { schema: 'pre-order-check/v1', ticketDigest: await digest(canonical(ticket)),

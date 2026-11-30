@@ -144,7 +144,8 @@ export async function auditSnapshot(input) {
     const supplemental = preOrder ? Object.entries(preOrder.checks).map(([id, check]) => [id, check.state]) : [];
     const results = [...Object.entries(checks), ...supplemental];
     const states = results.map(([, state]) => state);
-    const outcome = input.halt === 'HALT' ? 'HALT' : states.includes('FAIL') ? 'FAIL' : states.includes('UNKNOWN') ? 'REVIEW' : 'PASS';
+    const halted = input.halt === 'HALT' || ticket.side === 'BUY' && prepared?.management?.killSwitch.outcome === 'HALT';
+    const outcome = halted ? 'HALT' : states.includes('FAIL') ? 'FAIL' : states.includes('UNKNOWN') ? 'REVIEW' : 'PASS';
     const flags = [];
     if (ticket.approved_utc && outcome !== 'PASS') flags.push('APPROVED_WITH_FAIL');
     if (match === 'ORDER_NOT_FOUND') flags.push(match);
@@ -167,9 +168,12 @@ export async function auditSnapshot(input) {
   const inputDigest = await digest(canonical(input));
   let head = inputDigest;
   const events = [];
-  for (const decision of decisions) {
+  const records = decisions.map(decision => ({ decision }));
+  if (prepared?.management) records.unshift({ managementDigest: prepared.management.digest });
+  for (const record of records) {
     const event = { run: input.run_id, evaluated: input.evaluated_utc, policy: input.policy.revision,
-      evaluator: usePlaybook ? 'local-audit/1+playbook/v1' : 'local-audit/1', previous: head, decision };
+      evaluator: prepared?.management ? 'local-audit/1+playbook/v1+management/v1' :
+        usePlaybook ? 'local-audit/1+playbook/v1' : 'local-audit/1', previous: head, ...record };
     head = await digest(canonical(event));
     events.push({ ...event, hash: head });
   }

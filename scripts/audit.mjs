@@ -18,6 +18,23 @@ if (args.length === 1 && args[0] === '--mock') {
   const fixture = JSON.parse(await readFile(new URL('../src/audit-fixture.json', import.meta.url)));
   const input = await playbookFixture(fixture, args[1]);
   console.log(JSON.stringify(await auditSnapshot(input), null, 2));
+} else if (args[0] === '--playbook-pb5' && (args.length === 2 || args.length === 3)) {
+  const { playbookManagementFixture } = await import('../src/playbook-management-fixture.mjs');
+  const fixture = JSON.parse(await readFile(new URL('../src/audit-fixture.json', import.meta.url)));
+  const input = await playbookManagementFixture(fixture, args[1]);
+  if (args[2]) {
+    const [{ resolve }, { openStore }, { persistPlaybookFixture }] = await Promise.all([
+      import('node:path'), import('../runtime/store.mjs'), import('../runtime/playbook-ledger.mjs'),
+    ]);
+    const store = openStore(resolve(args[2], 'playbook-fixtures.sqlite'));
+    try {
+      const management = input.playbook.management;
+      management.journal = persistPlaybookFixture(store, args[1], management.journal, input.evaluated_utc).journal;
+    } finally { store.close(); }
+  }
+  const json = JSON.stringify(await auditSnapshot(input), null, 2);
+  if (Buffer.byteLength(json) > 500_000) throw Error('Audit output exceeds the portable file budget');
+  console.log(json);
 } else if (args[0] === '--restore' && args.length === 3) {
   const restored = await restoreAudit(await jsonFile(args[1]), await jsonFile(args[2]));
   console.log(JSON.stringify({ restored: true, witness: restored.witness }));
@@ -29,4 +46,4 @@ if (args.length === 1 && args[0] === '--mock') {
   const json = JSON.stringify(result, null, 2);
   if (Buffer.byteLength(json) > 500_000) throw Error('Audit output exceeds the portable file budget');
   console.log(json);
-} else throw Error('Usage: npm run audit:local -- [--playbook cloud|desk | --input FILE | --export [FILE] | --witness [FILE] | --restore ARCHIVE WITNESS]');
+} else throw Error('Usage: npm run audit:local -- [--playbook cloud|desk | --playbook-pb5 cloud|desk [PRIVATE_DIRECTORY] | --input FILE | --export [FILE] | --witness [FILE] | --restore ARCHIVE WITNESS]');
