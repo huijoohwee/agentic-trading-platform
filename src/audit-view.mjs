@@ -215,8 +215,38 @@ export async function mountAudit(panel) {
     } catch (error) { el('feedback').textContent = error.message; }
     finally { el('files').disabled = false; }
   };
-  el('files').querySelector('label[for="audit-input"]').before(fixtureLabel, loadFixture, scanSetups);
-  el('files').after(setupResults);
+  const rehearseExit = document.createElement('button');
+  rehearseExit.type = 'button';
+  rehearseExit.textContent = 'Rehearse exit escalation';
+  const exitResults = document.createElement('dl');
+  exitResults.className = 'facts';
+  exitResults.setAttribute('aria-label', 'Exit escalation fixture results');
+  rehearseExit.onclick = async () => {
+    el('files').disabled = true;
+    try {
+      const { exitEscalationFixtureReport } = await import('./exit-escalation-fixtures.mjs');
+      const report = await exitEscalationFixtureReport(await baseFixture());
+      const facts = [
+        ['Desk stop alert', report.alert.symbol + ' · checked ' + report.alert.checkedAt],
+        ...report.results.map(({ label, trace }) => [label, trace.filter(({ step }) => !['STOP_ALERT', 'WORKING_TARGET'].includes(step))
+          .map(({ state, detail, remainingQuantity }) => state + ' · ' + detail +
+            (remainingQuantity == null ? '' : ' Remaining shares ' + remainingQuantity + '.')).join(' ')]),
+        ['Simulator write requirements', report.simulatorWrites.prerequisites.join(' · ')],
+        ['Owner decision ' + report.ownerDecision.id, report.ownerDecision.detail],
+      ];
+      exitResults.replaceChildren(...facts.map(([label, detail]) => {
+        const row = document.createElement('div'), name = document.createElement('dt'), result = document.createElement('dd');
+        name.textContent = label;
+        result.textContent = detail;
+        row.append(name, result);
+        return row;
+      }));
+      el('feedback').textContent = 'Replayed synthetic exit evidence. Zero broker calls.';
+    } catch (error) { el('feedback').textContent = error.message; }
+    finally { el('files').disabled = false; }
+  };
+  el('files').querySelector('label[for="audit-input"]').before(fixtureLabel, loadFixture, scanSetups, rehearseExit);
+  el('files').after(setupResults, exitResults);
   render();
   el('files').disabled = false;
 }
