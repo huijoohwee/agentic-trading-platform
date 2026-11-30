@@ -18,6 +18,11 @@ export function playbookManagementRules(id) {
   return structuredClone({ lossCount, reducedRiskPct, takeProfitR, ...pack.managementRules[id] });
 }
 
+// The overlay keeps its own rules so previously saved profile digests still verify.
+export function playbookLongCallRules() {
+  return structuredClone(pack.longCallRules);
+}
+
 export const playbookSetupNames = Object.freeze([
   'Reversal Extension', 'Wedge Pop', 'EMA Crossback', 'Base n’ Break', 'CAN SLIM breakout',
   'Buyable gap-up', 'Ignite Bar', 'Volatility contraction',
