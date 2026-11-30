@@ -172,7 +172,34 @@ export async function mountAudit(panel) {
     } catch (error) { el('feedback').textContent = error.message; }
     finally { el('files').disabled = false; }
   };
-  el('files').querySelector('label[for="audit-input"]').before(fixtureLabel, loadFixture);
+  const scanSetups = document.createElement('button');
+  scanSetups.type = 'button';
+  scanSetups.textContent = 'Check long setup fixtures';
+  const setupResults = document.createElement('dl');
+  setupResults.className = 'facts';
+  setupResults.setAttribute('aria-label', 'Long setup fixture results');
+  scanSetups.onclick = async () => {
+    el('files').disabled = true;
+    try {
+      const { setupFixtureReport } = await import('./setup-fixtures.mjs');
+      const report = await setupFixtureReport();
+      setupResults.replaceChildren(...report.results.map(example => {
+        const row = document.createElement('div'), name = document.createElement('dt'), result = document.createElement('dd');
+        const { trigger } = example.detected;
+        const terms = example.unresolved.findings.map(finding => finding.reason.toLowerCase().replaceAll('_', ' '));
+        name.textContent = example.setup;
+        const observation = trigger ? ' · ' + trigger.basis.toLowerCase() + ' observed at ' + trigger.observedPrice : '';
+        result.textContent = [example.detected.state + observation, example.rejected.state,
+          example.unresolved.state + ' · ' + terms.join(', ')].join(' / ');
+        row.append(name, result);
+        return row;
+      }));
+      el('feedback').textContent = 'Evaluated eight synthetic setup fixtures.';
+    } catch (error) { el('feedback').textContent = error.message; }
+    finally { el('files').disabled = false; }
+  };
+  el('files').querySelector('label[for="audit-input"]').before(fixtureLabel, loadFixture, scanSetups);
+  el('files').after(setupResults);
   render();
   el('files').disabled = false;
 }
