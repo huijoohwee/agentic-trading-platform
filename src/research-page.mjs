@@ -292,6 +292,58 @@ function validateOwnerPlate(rows, symbol) {
   }
 }
 
+const rtDataRequestSections = new Set(['NORMAL', 'FULL', 'PREMARKET', 'AFTERHOURS', 'HK_DARK', 'OVERNIGHT']);
+const rtDataTradeSections = new Set(['AUCTION', 'MORNING', 'AFTERNOON', 'NIGHT', 'US_PREMARKET', 'US_AFTERHOURS',
+  'HK_DARK', 'FUT_PART1', 'FUT_PART2', 'STIB_AFTERHOURS', 'US_OVERNIGHT', 'US_REGULAR', 'DEFAULT',
+  'REGULAR', 'US_INDEX_OPT_REGULAR', 'US_INDEX_OPT_GLOBAL', 'US_INDEX_OPT_CURB', 'JP_INDEX_OPT_NIGHT',
+  'JP_INDEX_OPT_REGULAR']);
+function scaledVolume(raw, precision) {
+  const digits = String(raw);
+  if (precision === 0) return digits;
+  const point = digits.length - precision;
+  if (point <= 0) return '0.' + '0'.repeat(-point) + digits;
+  return digits.slice(0, point) + '.' + digits.slice(point);
+}
+function validateRtData(rows, symbol) {
+  check(rows.length <= 24, 'Too many saved rt-data sections.');
+  if (symbol != null) savedSymbol(symbol);
+  if (rows.length === 0) return;
+  const sections = new Set();
+  let totalPoints = 0;
+  let precision;
+  let requestSection;
+  for (const row of rows) {
+    check(object(row), 'Invalid saved rt-data section.');
+    check(row.symbol === symbol && row.code === symbol, 'A saved rt-data section has the wrong symbol.');
+    check(rtDataRequestSections.has(row.request_section), 'Invalid rt-data request section.');
+    check(rtDataTradeSections.has(row.trade_section), 'Invalid rt-data trade section.');
+    check(!sections.has(row.trade_section), 'Duplicate rt-data trade section.');
+    sections.add(row.trade_section);
+    for (const key of ['name', 'sc_name', 'tc_name']) if (Object.hasOwn(row, key))
+      check(typeof row[key] === 'string', 'Invalid rt-data name.');
+    check(revenueDecimal(row.last_close), 'Invalid rt-data last close.');
+    earningsWhole(row.volume_precision, 0, 18, 'Invalid rt-data volume precision.');
+    if (precision === undefined) precision = row.volume_precision;
+    check(row.volume_precision === precision, 'Mixed rt-data volume precision.');
+    if (requestSection === undefined) requestSection = row.request_section;
+    check(row.request_section === requestSection, 'Mixed rt-data request sections.');
+    check(Array.isArray(row.point_list) && row.point_list.length <= 5000, 'Invalid rt-data point list.');
+    totalPoints += row.point_list.length;
+    check(totalPoints <= 12000, 'Too many saved rt-data points.');
+    const times = new Set();
+    for (const point of row.point_list) {
+      check(object(point), 'Invalid saved rt-data point.');
+      earningsWhole(point.time, 0, 8.64e15, 'Invalid rt-data millisecond clock.');
+      check(!times.has(point.time), 'Duplicate rt-data point clock.');
+      times.add(point.time);
+      earningsWhole(point.raw_volume, 0, Number.MAX_SAFE_INTEGER, 'Invalid rt-data raw volume.');
+      for (const key of ['open', 'high', 'low', 'cur_price', 'turnover'])
+        check(revenueDecimal(point[key]), 'Invalid rt-data decimal.');
+      check(point.volume === scaledVolume(point.raw_volume, row.volume_precision), 'Invalid rt-data scaled volume.');
+    }
+  }
+}
+
 const estimatePeriodTypes = new Set(['AUTO', 'QUARTERLY', 'SEMI_ANNUAL', 'ANNUAL']);
 const estimateSuffixes = Object.freeze({ QUARTERLY: /^Q[1-4]$/, SEMI_ANNUAL: /^H[12]$/, ANNUAL: /^FY$/ });
 function validateFinancialEstimates(rows, symbol) {
@@ -625,6 +677,7 @@ export async function readResearchPage(file) {
   if (operation === 'read.revenue-breakdown') rows.forEach(row => validateRevenueBreakdownRow(row, symbol));
   if (operation === 'read.financial-estimates') validateFinancialEstimates(rows, symbol);
   if (operation === 'read.owner-plate') validateOwnerPlate(rows, symbol);
+  if (operation === 'read.rt-data') validateRtData(rows, symbol);
   if (operation === 'read.indicator-backtest') validateIndicatorBacktest(rows, symbol);
   if (operation === 'read.indicator-polarity') validateIndicatorPolarity(rows, symbol);
   if (operation === 'read.plate-stocks') validatePlateStocks(rows);

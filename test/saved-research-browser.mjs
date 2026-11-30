@@ -231,6 +231,31 @@ export async function verifySavedResearch(page, calendar) {
   await ownerPlateItems.nth(1).click();
   for (const value of [ownerPlateRows[0].plate_tc_name, ownerPlateRows[0].plate_name,
     ownerPlateRows[1].plate_code, ownerPlateRows[1].plate_type]) await view.getByText(value, { exact: true }).waitFor();
+  const rtDataPoint = { time: 1780450200000, open: '484.000', high: '484.500', low: '483.750',
+    cur_price: '484.125000000000000001', raw_volume: 1355500, volume: '1355.500', turnover: '656062000.0000' };
+  const rtDataRows = [
+    { symbol: 'HK.00700', code: 'HK.00700', name: 'TENCENT', sc_name: '腾讯控股', tc_name: '騰訊控股',
+      request_section: 'FULL', trade_section: 'MORNING', last_close: '481.600', volume_precision: 3, point_list: [rtDataPoint] },
+    { symbol: 'HK.00700', code: 'HK.00700', name: 'TENCENT', request_section: 'FULL', trade_section: 'AFTERNOON',
+      last_close: '481.600', volume_precision: 3, point_list: [] },
+  ];
+  const selectRtData = rows => select({ status: 'OK', ledger_revision: 2,
+    provenance: { source: 'PROVIDER', provider: 'rt-data-fixture', operation: 'read.rt-data' },
+    data: { at: 1800000000000, source: 'AUTHENTICATED_ADAPTER', market: { symbol: 'HK.00700' }, rows, decimals: rows.map(() => ({})) } });
+  await selectRtData(rtDataRows);
+  await view.getByText('Local file · read.rt-data · origin unverified', { exact: true }).waitFor();
+  await view.getByText('Rows 1–2 of 2', { exact: true }).waitFor();
+  const rtDataItems = view.locator('summary').filter({ hasText: 'HK.00700' });
+  await rtDataItems.nth(0).click();
+  for (const value of [rtDataRows[0].sc_name, rtDataRows[0].tc_name, rtDataRows[0].request_section,
+    rtDataRows[0].trade_section, rtDataRows[0].last_close, '3']) await view.getByText(value, { exact: true }).waitFor();
+  const pointList = view.getByRole('heading', { name: 'Point list', exact: true }).locator('..');
+  await pointList.getByText('Row 1', { exact: true }).click();
+  for (const value of Object.values(rtDataPoint)) await pointList.getByText(String(value), { exact: true }).waitFor();
+  await rtDataItems.nth(1).click();
+  await view.getByText('No rows on this page', { exact: true }).waitFor();
+  await selectRtData([]);
+  await view.getByText('No rows on this page', { exact: true }).waitFor();
   const backtest = { symbol: 'US.AAPL', indicator_id: 7, polarity: 'OVER_BOUGHT', period: 'MINUTE_1',
     occurs_total: 12, occurs_up: 8, occurs_down: 4, probability_up: '66.666666666666666667',
     probability_down: '33.333333333333333333', avg_change_pct: '1.234567890123456789',

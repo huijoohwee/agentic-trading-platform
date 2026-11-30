@@ -262,6 +262,52 @@ test('owner plate shares a REST projection, binds one symbol and preserves secto
     /INVALID_PARAMETER/);
 });
 
+test('rt-data binds symbol and session over REST, preserving sections, clocks, exact decimals and scaled volume', async t => {
+  const operation = 'read.rt-data', spec = marketRestSpecs[operation], inputs = { symbol: 'HK.00700', request_section: 'FULL' };
+  assert.equal(requiresMarketRest(operation, spec.tool), false);
+  assert.equal(Object.hasOwn(researchMapping.operations, operation), false);
+  assert.equal(Object.hasOwn(researchMcpMapping.operations, operation), false);
+  const point = { time: 1780450200000, open: 484, high: 484.5, low: 483.75, cur_price: 484.125,
+    volume: 1355500, turnover: 656062000 };
+  const section = { code: inputs.symbol, name: 'TENCENT', sc_name: '腾讯控股', tc_name: '騰訊控股',
+    trade_section: 'MORNING', last_close: 481.6, point_list: [point] };
+  const data = { volume_precision: 3, section_list: [section, { ...section, trade_section: 'AFTERNOON', point_list: [] }] };
+  const result = await researchRead(t, operation, inputs, { ret_code: 0, data }, calls =>
+    assert.deepEqual(calls.map(call => call.url), ['https://webapi.moomoo.com/api/v1.0/quote/HK.00700/rt-data?request_section=FULL']));
+  assert.equal(result.rows.length, 2);
+  assert.equal(result.rows[0].symbol, inputs.symbol);
+  assert.equal(result.rows[0].request_section, 'FULL');
+  assert.equal(result.rows[0].last_close, '481.6');
+  assert.equal(result.rows[0].point_list[0].time, 1780450200000);
+  assert.equal(result.rows[0].point_list[0].cur_price, '484.125');
+  assert.equal(result.rows[0].point_list[0].raw_volume, 1355500);
+  assert.equal(result.rows[0].point_list[0].volume, '1355.500');
+  assert.deepEqual(result.rows[1].point_list, []);
+  assert.deepEqual(result.decimals, [{}, {}]);
+  assert.equal(result.pagination, undefined);
+  const defaults = await researchRead(t, operation, { symbol: inputs.symbol }, { ret_code: 0, data }, calls =>
+    assert.equal(calls[0].url, 'https://webapi.moomoo.com/api/v1.0/quote/HK.00700/rt-data'));
+  assert.equal(defaults.rows[0].request_section, 'NORMAL');
+  const empty = await researchRead(t, operation, inputs, { ret_code: 0, data: { volume_precision: 0, section_list: [] } });
+  assert.deepEqual(empty.rows, []);
+  for (const [code, reason] of [[-3, 'INVALID_PARAMETER'], [-4, 'PROVIDER_ERROR'], [-5, 'PROVIDER_ERROR'], [-6, 'PROVIDER_ERROR'], [1, 'PROVIDER_ERROR']])
+    await assert.rejects(researchRead(t, operation, inputs, { ret_code: code }), new RegExp(reason));
+  const zeroCalls = calls => assert.equal(calls.length, 0);
+  for (const bad of [{ symbol: 'hk.00700' }, { ...inputs, request_section: 'normal' }, { ...inputs, request_section: 'CLOSED' },
+    { ...inputs, limit: 1 }]) await assert.rejects(researchRead(t, operation, bad, {}, zeroCalls), /INVALID_PARAMETER/);
+  await assert.rejects(researchRead(t, operation, { symbol: inputs.symbol }, { ret_code: 0, data }, zeroCalls, inputs), /SCOPE_DENIED/);
+  for (const malformed of [
+    { volume_precision: 19, section_list: [] },
+    { volume_precision: 3, section_list: [{ ...section, code: 'US.AAPL' }] },
+    { volume_precision: 3, section_list: [{ ...section, trade_section: 'CLOSED' }] },
+    { volume_precision: 3, section_list: [section, section] },
+    { volume_precision: 3, section_list: [{ ...section, point_list: [point, point] }] },
+    { volume_precision: 3, section_list: [{ ...section, point_list: [{ ...point, volume: -1 }] }] },
+    { volume_precision: 3, section_list: [{ ...section, point_list: [{ ...point, time: 9007199254740993 }] }] },
+  ]) await assert.rejects(researchRead(t, operation, inputs, { ret_code: 0, data: malformed }),
+    /INVALID_PAGE|SECURITY_MISMATCH|PRECISION_UNKNOWN/);
+});
+
 test('indicator backtest is REST-only, binds string selectors and preserves exact aggregate percentages', async t => {
   const operation = 'read.indicator-backtest', spec = marketRestSpecs[operation];
   const inputs = { symbol: 'US.AAPL', indicator_id: 7, polarity: 'OVER_BOUGHT', period: 'MINUTE_1' };

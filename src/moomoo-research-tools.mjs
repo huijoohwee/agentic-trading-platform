@@ -43,6 +43,10 @@ export const indicatorTools = Object.freeze({
   'read.indicator-polarity': 'rest_indicator_polarity',
 });
 
+export const rtDataTools = Object.freeze({
+  'read.rt-data': 'quote_rt_data',
+});
+
 export const rankingNames = Object.freeze(['top-movers', 'us-pre-market', 'us-after-hours', 'us-overnight',
   'period-change', 'dividend', 'high-dividend-soe', 'earnings-beat', 'short-selling']);
 export const rankingTools = Object.freeze(Object.fromEntries(rankingNames.map(name =>
