@@ -21,7 +21,7 @@ export const playbookReadPlan = Object.freeze([
 export async function preparePlaybook(context, input, rows, totals) {
   if (!context || typeof context !== 'object' || Array.isArray(context) ||
       !Object.keys(context).every(key => ['profile', 'profileRevision', 'history', 'calendar',
-        'directive', 'session', 'ordersReconciled', 'positions', 'facts', 'management'].includes(key)))
+        'directive', 'session', 'ordersReconciled', 'positions', 'facts', 'management', 'monitoring'].includes(key)))
     throw Error('Invalid synthetic playbook context');
   const profile = await playbookProfile(context.profile);
   if (context.profileRevision !== profile.revision) throw Error('Playbook profile revision differs');
@@ -44,12 +44,18 @@ export async function preparePlaybook(context, input, rows, totals) {
     const { evaluateManagement } = await import('./playbook-management.mjs');
     management = await evaluateManagement(context.management, { input, rows, totals, profile, completedSession: latest });
   }
+  let monitoring;
+  if (Object.hasOwn(context, 'monitoring')) {
+    const { evaluateWatchdog } = await import('./monitoring-cycle.mjs');
+    monitoring = await evaluateWatchdog(context.monitoring, { checkedAt: input.evaluated_utc,
+      profileDigest: profile.digest, accountAlias: input.account_alias, management: management?.report });
+  }
   const portfolio = playbookPortfolio(input, rows, totals, management ? { ...context, positions: management.positionFacts } : context);
   const observedOrders = rows.IN_Orders.filter(order => marketTime(order.created_utc).day === now.day).length;
   return { profile, reading, sectors, activeReading, activeSectors, directiveError,
-    portfolio, days, now, observedOrders, context, management: management?.report,
+    portfolio, days, now, observedOrders, context, management: management?.report, monitoring,
     report: { profile, reading, sectors, directive: context.directive ?? null, directiveError,
-      ...(management && { management: management.report }) } };
+      ...(management && { management: management.report }), ...(monitoring && { monitoring }) } };
 }
 
 function permission(ticket, prepared) {
@@ -152,7 +158,9 @@ export async function preOrderCheck(ticket, input, rows, totals, legacyChecks, p
   const sector = sectorPermission(ticket, facts, prepared);
   const regime = permission(ticket, prepared);
   const kill = ticket.side === 'BUY' ? prepared.management?.killSwitch : null;
-  const entryBlock = kill?.outcome === 'HALT' ? fail(kill.reason) : kill?.outcome === 'REVIEW' ? review(kill.reason) : null;
+  const watchdog = ticket.side === 'BUY' ? prepared.monitoring : null;
+  const entryBlock = watchdog?.entriesBlocked ? fail(watchdog.reason)
+    : kill?.outcome === 'HALT' ? fail(kill.reason) : kill?.outcome === 'REVIEW' ? review(kill.reason) : null;
   const sizing = !entryBlock && regime.state === 'PASS' && sector.check.state === 'PASS' && facts.kind
     ? playbookSize({ ticket, facts, profile, context, sector: sector.sector, exception: sector.exception,
         portfolio, totals, fx: input.fx[ticket.ccy], legacy: input.policy, posture: context.directive.posture,

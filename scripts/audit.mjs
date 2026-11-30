@@ -5,7 +5,27 @@ import { auditSnapshot, restoreAudit } from '../src/local-audit.mjs';
 
 const jsonFile = async path => JSON.parse(await boundedText(path, 499_999));
 const args = process.argv.slice(2);
-if (args[0] === '--playbook-pb6' && args.length <= 2) {
+if (args[0] === '--playbook-pb7' && (args.length === 2 || args.length === 3)) {
+  const { monitoringFixtureInputs, playbookMonitoringFixture } = await import('../src/playbook-monitoring-fixture.mjs');
+  const fixture = JSON.parse(await readFile(new URL('../src/audit-fixture.json', import.meta.url)));
+  let audit;
+  if (args[2]) {
+    const { cycle, check, maxAgeSeconds } = await monitoringFixtureInputs(fixture, args[1]);
+    const [{ resolve }, { openStore }, { runMonitoringCycle, checkMonitoringWatchdog }] = await Promise.all([
+      import('node:path'), import('../runtime/store.mjs'), import('../runtime/playbook-monitor.mjs'),
+    ]);
+    const store = openStore(resolve(args[2], 'playbook-monitor-fixtures.sqlite'));
+    try {
+      await runMonitoringCycle(store, cycle);
+      audit = await checkMonitoringWatchdog(store, check, maxAgeSeconds);
+    } finally { store.close(); }
+  } else {
+    audit = await auditSnapshot(await playbookMonitoringFixture(fixture, args[1]));
+  }
+  const json = JSON.stringify(audit, null, 2);
+  if (Buffer.byteLength(json) > 500_000) throw Error('Audit output exceeds the portable file budget');
+  console.log(json);
+} else if (args[0] === '--playbook-pb6' && args.length <= 2) {
   let report;
   if (args[1]) {
     const { setup, window } = await jsonFile(args[1]);
@@ -57,4 +77,4 @@ if (args[0] === '--playbook-pb6' && args.length <= 2) {
   const json = JSON.stringify(result, null, 2);
   if (Buffer.byteLength(json) > 500_000) throw Error('Audit output exceeds the portable file budget');
   console.log(json);
-} else throw Error('Usage: npm run audit:local -- [--playbook cloud|desk | --playbook-pb5 cloud|desk [PRIVATE_DIRECTORY] | --playbook-pb6 [FILE] | --input FILE | --export [FILE] | --witness [FILE] | --restore ARCHIVE WITNESS]');
+} else throw Error('Usage: npm run audit:local -- [--playbook cloud|desk | --playbook-pb5 cloud|desk [PRIVATE_DIRECTORY] | --playbook-pb6 [FILE] | --playbook-pb7 fresh|stale [PRIVATE_DIRECTORY] | --input FILE | --export [FILE] | --witness [FILE] | --restore ARCHIVE WITNESS]');

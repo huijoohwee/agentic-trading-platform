@@ -55,6 +55,20 @@ Owner definitions are still needed for extension distance, heavy or drying volum
 
 Equity backtesting needs a rights-reviewed U.S. daily archive with consistent split-adjusted OHLCV, trading-session calendars, security identifiers, corporate actions and delisting history. A universe run needs point-in-time membership, sector and benchmark series, and availability timestamps for earnings, catalysts and reviewed classifications. A same-day gap simulation needs intraday evidence that separates the known open from the future day low. The [research archive reader](runtime/research-data.mjs) currently admits spot, perpetual and option partitions. Once equity data and the outstanding definitions are qualified, extend that reader and reuse the existing research worker for offline runs and receipts.
 
+### Verify the monitoring watchdog
+
+In **Private cash-policy audit**, load and import **Current monitoring heartbeat** and **Stale monitoring heartbeat**. Both Desk fixtures show the same four PB5 exit alerts. The current heartbeat is 30 seconds old and the entry passes. The stale heartbeat is 90 seconds old, raises an operator alert, and halts the entry with PB-C06. The 60-second limit is supplied by these fixtures.
+
+```sh
+npm run audit:local -- --playbook-pb7 fresh
+fixture_dir=$(mktemp -d)
+npm run audit:local -- --playbook-pb7 stale "$fixture_dir"
+```
+
+The directory argument retains the heartbeat, exit alerts and watchdog checks in the private `playbook-monitor-fixtures.sqlite` log. Use a separate private directory for each standalone scenario. Repeating the same fixture preserves its recorded revision. Missing, invalid, future or failed heartbeats also block entries. A new successful cycle clears the fixture watchdog once its heartbeat is current. The position risk switches apply independently. Browser archives bind the watchdog record to the audit witness and restore it offline.
+
+Before operational use, the owner needs to set the cadence and maximum age for each profile, select the operator and alert channel, and decide how alerts are acknowledged and entries resume. Cloud stock stop alerts still depend on OD-06. These fixture runs use explicit timestamps and local evidence. Protection is absent between checks.
+
 ## Paper trading desk
 
 From the decision journal, select **Open paper trading desk**. The chart, market replay and calculations run in first-party code. The default venue has 24 synthetic USD instruments and twelve UTC intervals, including 10m and 3h. The selector also discovers markets installed by the local operator. The footer identifies the venue, data time and transport. The order book and tape show depth, spread, bid/ask pressure and aggressor direction where the source supplies them. Historical pools expose closed candles and volume.
