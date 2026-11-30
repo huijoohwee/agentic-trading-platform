@@ -36,6 +36,6 @@
     "esbuild": "0.25.12"
   },
   "dependencies": {
-    "agentic-gateway": "https://codeload.github.com/huijoohwee/agentic-gateway/tar.gz/0e915302ffc368d9826dd89c9fe0a68bbe582b12"
+    "agentic-gateway": "https://codeload.github.com/huijoohwee/agentic-gateway/tar.gz/e20105ee7fb501526298409f43a0cff020872c2b"
   }
 }

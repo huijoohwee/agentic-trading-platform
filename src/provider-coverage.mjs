@@ -145,11 +145,14 @@ export const providerCoverage = Object.freeze([
     [source('api/quote/influencer/holdings.md', 'c1c9a069b296fb0e96bf1c594184936f6f355532f68115d91d09549dac1abc4e'),
      source('api/quote/influencer/holding-change.md', '506c3dad2f36a508e1e5a79a52d93beefdcb5c103d242d41ad519f70d73b572e')],
     'USD estimates, portfolio percentages and US Eastern dates. Signed local REST fixture.'),
-  family('macro', 'Macro indicator directory', 'mapped', 'REST',
-    ['read.macro', 'read.economic-calendar'], [],
+  family('macro', 'Macro indicator directory', 'mapped', 'MCP+REST',
+    ['read.macro', 'read.economic-calendar', 'read.economic-calendar-hot', 'read.economic-calendar-search'],
+    ['quote_economic_calendar_hot', 'quote_economic_calendar_search'],
     [source('api/quote/macro/macro-indicators.md', '05793610fec13ef1dc4daebfc70ccba885945cd7bf225bd8b5f75d110ee17299'),
-     source('api/quote/calendar/list.md', '519fba16fffc7591919451088b8ddca13849befd4cb5422f5201b41c7e46289e')],
-    'REST fixtures cover indicator identifiers and economic events. Event pages use UTC+8 dates and retain published values and forecasts as text.'),
+     source('api/quote/calendar/list.md', '519fba16fffc7591919451088b8ddca13849befd4cb5422f5201b41c7e46289e'),
+     source('api/quote/basic-data/economic-calendar-hot.md', '4dcd59082039ebfeee3b6ff13a9819a128ef0cd13ed2f6aed31c7b37abd7c31f'),
+     source('api/quote/basic-data/economic-calendar-search.md', '50f788c305c839df6d13d6ecd986ddeabb8e8bf4d3b3068c06b91a5708d4c9c0')],
+    'REST fixtures cover indicators and legacy calendar events. Native economic-calendar hot and search reads use REST and MCP, preserving source event fields, UTC seconds and bounded continuation cursors.'),
   family('derivatives', 'Options and futures research', 'mapped', 'MCP+REST',
     ['read.derivatives', 'read.option-chain', 'read.option-expiries', 'read.option-events',
      'read.futures-positions', 'read.futures-seasonality', 'read.futures-correlation'],
@@ -175,9 +178,10 @@ export const providerCoverage = Object.freeze([
     [source('api/quote/crypto-market/crypto-market-overview.md', 'f4b0eb0e96c62513cca891e6a880367335e410dfb6f47b6207338c9119bddb1b')],
     'Aggregate USD market cap and turnover, 24-hour percentage changes. Signed local REST fixture.'),
   family('valuation', 'Historical valuation ratios', 'mapped', 'MCP+REST',
-    ['read.valuation'], [],
-    [source('api/quote/valuation/detail.md', 'f51a510e4a27bfc15c8711bd33bebd54a8f94711be0e1f6d605e029a2e6d2f30')],
-    'MCP and REST fixtures preserve PE, PB or PS ratios and Unix seconds.'),
+    ['read.valuation', 'read.plate-stocks'], ['quote_valuation_plate_stock_list'],
+    [source('api/quote/valuation/detail.md', 'f51a510e4a27bfc15c8711bd33bebd54a8f94711be0e1f6d605e029a2e6d2f30'),
+     source('api/quote/valuation/plate-stocks.md', '7d23506e89d78dee158c78f5dc5a3c4063f8acab08abdbffa8c6610dbac2301a')],
+    'MCP and REST fixtures preserve PE, PB or PS ratios, Unix seconds and paginated plate-stock valuation rows with exact decimal text.'),
   family('short', 'Hong Kong short interest', 'mapped', 'MCP+REST',
     ['read.short'], [],
     [source('api/quote/short/interest.md', '5fb77899253871812da937ddf4f0b26a2d4e4eb1c506114eb7f06062999e5469')],
@@ -255,6 +259,13 @@ const financialMcpEvidence = Object.freeze({
   quote_financials_earnings_price_history: 'Signed local earnings-price-history MCP fixture',
   quote_financials_earnings_price_move: 'Signed local earnings-price-move MCP fixture'
 });
+const valuationMcpNames = new Set(['quote_valuation_plate_stock_list']);
+const calendarMcpNames = new Set(['quote_economic_calendar_hot', 'quote_economic_calendar_search']);
+const valuationCalendarMcpEvidence = Object.freeze({
+  quote_valuation_plate_stock_list: 'Signed local plate-stocks MCP fixture',
+  quote_economic_calendar_hot: 'Signed local economic-calendar-hot MCP fixture',
+  quote_economic_calendar_search: 'Signed local economic-calendar-search MCP fixture'
+});
 const marketFixture = units => ({ evidence: 'Signed local market REST fixture', units });
 const researchRestEvidence = Object.entries(researchRestTools).map(([, tool]) => {
   const descriptor = describeMoomooResearch(tool);
@@ -292,6 +303,9 @@ const reviewedRest = new Map([
   ['GET /api/v1.0/quote/{symbol}/corporate-actions/dividend-statistics', marketFixture('Dividend count, percent yield and payout ratio, distribution frequency, recent and optional next dividend dates, seconds-level ex-date timestamp, and newest-first annual per-share amounts, yields and currencies')],
   ['GET /api/v1.0/quote/dividend-calendar', marketFixture('Security-market ex-date, record date, payment date and original dividend statement')],
   ['GET /api/v1.0/quote/economic-calendar/list', marketFixture('UTC+8 calendar date, publication time in Unix seconds, source values and importance rating')],
+  ['GET /api/v1.0/quote/economic-calendar/hot', marketFixture('Native economic event text, source values, importance, UTC seconds, country and unique event identity with opaque next_key pagination')],
+  ['GET /api/v1.0/quote/economic-calendar/search', marketFixture('Keyword and type-selected economic events with source values, UTC seconds, event identity and opaque next_key pagination')],
+  ['GET /api/v1.0/quote/valuation/plate-stocks', marketFixture('Plate-bound valuation rows, exact valuation and market-cap decimal text, percentile range, optional localized names and numeric next_key pagination')],
   [screenPath, stockScreenEvidence],
   ['GET /api/v1.0/quote/{symbol}/future/position-analysis', { evidence: 'Local CFTC positions fixture', units: 'Reported contract counts, weekly changes, open interest and report time in Unix seconds' }],
   ['GET /api/v1.0/quote/{symbol}/future/seasonal', { evidence: 'Local seasonality fixture', units: 'Unscaled source prices for each year or the historical mean, with UTC+8-aligned Unix seconds' }],
@@ -402,6 +416,8 @@ function disposition(methodPath, topic, name) {
     return ['mapped', 'quote:read', name === 'quote_corporate_actions_buybacks' ? 'Signed local stock-buybacks MCP fixture' : 'Signed local stock-splits MCP fixture'];
   if (financialMcpNames.has(name) && reviewedRest.has(methodPath))
     return ['mapped', 'quote:read', financialMcpEvidence[name]];
+  if ((valuationMcpNames.has(name) || calendarMcpNames.has(name)) && reviewedRest.has(methodPath))
+    return ['mapped', 'quote:read', valuationCalendarMcpEvidence[name]];
   if (name && researchMcpNames.has(name) && reviewedRest.has(methodPath)) {
     return ['mapped', path.startsWith('/api/v1.0/news/') ? 'review news access' : 'quote:read', 'Signed local MCP research fixture'];
   }
@@ -424,7 +440,7 @@ export function routeInventory(catalog) {
     const methodPath = name ? sources[0].http : label;
     const [status, scope, evidence] = disposition(methodPath, transport === 'Push' ? label : null, name);
     const units = transport === 'REST' ? (reviewedRest.get(methodPath) ?? simulationRoutes.get(methodPath))?.units
-      : name === 'quote_stock_screen' ? stockScreenEvidence.units : (researchMcpNames.has(name) || sessionMcpNames.has(name) || capitalMcpNames.has(name) || consensusMcpNames.has(name) || corporateMcpNames.has(name) || financialMcpNames.has(name)) ? reviewedRest.get(methodPath)?.units : undefined;
+      : name === 'quote_stock_screen' ? stockScreenEvidence.units : (researchMcpNames.has(name) || sessionMcpNames.has(name) || capitalMcpNames.has(name) || consensusMcpNames.has(name) || corporateMcpNames.has(name) || financialMcpNames.has(name) || valuationMcpNames.has(name) || calendarMcpNames.has(name)) ? reviewedRest.get(methodPath)?.units : undefined;
     return { ...route, status, scope, evidence, units: units ?? 'See source field definitions' };
   });
 }

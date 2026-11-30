@@ -1,6 +1,6 @@
 import fieldRegister from 'agentic-gateway/connectors/moomoo-fields.json' with { type: 'json' };
 import { arkTools, rankingTools, regionalIpoTools, researchRestTools, researchTools, sessionTools } from '../src/moomoo-research-tools.mjs';
-import { buildMoomooSessionArguments, buildMoomooCapitalFlowArguments, describeMoomooCapitalFlow, buildMoomooAnalystConsensusArguments, describeMoomooAnalystConsensus, buildMoomooCorporateActionsArguments, describeMoomooCorporateActions, buildMoomooFinancialsArguments, describeMoomooFinancials, buildMoomooMarketRequest, projectMoomooMarketResponse, marketRestRoutes } from 'agentic-gateway/connectors/moomoo-market-rest';
+import { buildMoomooSessionArguments, buildMoomooCapitalFlowArguments, describeMoomooCapitalFlow, buildMoomooAnalystConsensusArguments, describeMoomooAnalystConsensus, buildMoomooCorporateActionsArguments, describeMoomooCorporateActions, buildMoomooFinancialsArguments, describeMoomooFinancials, buildMoomooValuationArguments, describeMoomooValuation, buildMoomooCalendarArguments, describeMoomooCalendar, buildMoomooMarketRequest, projectMoomooMarketResponse, marketRestRoutes } from 'agentic-gateway/connectors/moomoo-market-rest';
 import { requireThat, sha } from './core.mjs';
 import { researchMapping } from './moomoo-research.mjs';
 
@@ -26,6 +26,9 @@ export const marketRestSpecs = Object.fromEntries(Object.entries({
   'read.tape': 'quote_rt_ticker', 'read.candles': 'quote_cur_kline', ...restOnly,
   'read.capital-distribution': 'quote_capital_distribution',
   'read.capital-flow-history': 'quote_capital_flow_history',
+  'read.plate-stocks': 'quote_valuation_plate_stock_list',
+  'read.economic-calendar-hot': 'quote_economic_calendar_hot',
+  'read.economic-calendar-search': 'quote_economic_calendar_search',
   'read.analyst-consensus': 'quote_research_analyst_consensus',
   'read.stock-splits': 'quote_corporate_actions_stock_splits',
   'read.stock-buybacks': 'quote_corporate_actions_buybacks',
@@ -151,6 +154,41 @@ export function validateFinancialMcpSource(spec, source) {
   visit(source);
 }
 
+const valuationProfile = 'moomoo-valuation-mcp/v1';
+const valuationTools = Object.freeze({ 'read.plate-stocks': 'quote_valuation_plate_stock_list' });
+export const valuationMcpSpecs = Object.fromEntries(Object.entries(valuationTools).map(([op, tool]) => [op,
+  { profile: valuationProfile, tool, rows_path: [], pin_inputs: true, projection_digest: sha(describeMoomooValuation(tool)) }]));
+export function isValuationMcp(operation, spec) {
+  return Object.hasOwn(valuationTools, operation) || Object.values(valuationTools).includes(spec.tool) || spec.profile === valuationProfile;
+}
+export function verifyValuationMcp(operation, spec) {
+  requireThat(Object.hasOwn(valuationMcpSpecs, operation) && sha(valuationMcpSpecs[operation]) === sha(spec), 'INVALID_MAPPING');
+}
+export function valuationMcpArguments(spec, inputs, allowed) {
+  const { grant, ...parameters } = inputs;
+  requireThat(allowed.name === spec.tool && allowed.inputs_digest === sha(parameters), 'SCOPE_DENIED');
+  return buildMoomooValuationArguments(spec.tool, parameters);
+}
+
+const calendarProfile = 'moomoo-calendar-mcp/v1';
+const calendarTools = Object.freeze({
+  'read.economic-calendar-hot': 'quote_economic_calendar_hot',
+  'read.economic-calendar-search': 'quote_economic_calendar_search',
+});
+export const calendarMcpSpecs = Object.fromEntries(Object.entries(calendarTools).map(([op, tool]) => [op,
+  { profile: calendarProfile, tool, rows_path: [], pin_inputs: true, projection_digest: sha(describeMoomooCalendar(tool)) }]));
+export function isCalendarMcp(operation, spec) {
+  return Object.hasOwn(calendarTools, operation) || Object.values(calendarTools).includes(spec.tool) || spec.profile === calendarProfile;
+}
+export function verifyCalendarMcp(operation, spec) {
+  requireThat(Object.hasOwn(calendarMcpSpecs, operation) && sha(calendarMcpSpecs[operation]) === sha(spec), 'INVALID_MAPPING');
+}
+export function calendarMcpArguments(spec, inputs, allowed) {
+  const { grant, ...parameters } = inputs;
+  requireThat(allowed.name === spec.tool && allowed.inputs_digest === sha(parameters), 'SCOPE_DENIED');
+  return buildMoomooCalendarArguments(spec.tool, parameters);
+}
+
 export const marketRestMapping = { protocol: '1.0', operations: { ...researchMapping.operations, ...marketRestSpecs } };
 export function isMarketRest(spec) {
   return spec?.profile === profile || spec?.tool && Object.hasOwn(marketRestRoutes, spec.tool);
@@ -177,7 +215,8 @@ export function marketPage(spec, parameters, wire) {
     : pagination;
   else if (pagination) {
     page.pagination = { completed: !pagination.has_more, next_cursor: pagination.next_page_token ?? pagination.next_time?.toString() ?? null,
-      ...(Object.hasOwn(pagination, 'next_page_token') && { next_page_token: pagination.next_page_token }), next_time: pagination.next_time };
+      ...(Object.hasOwn(pagination, 'next_page_token') && { next_page_token: pagination.next_page_token }), next_time: pagination.next_time,
+      ...(Object.hasOwn(pagination, 'total') && { total: pagination.total }) };
   }
   return page;
 }

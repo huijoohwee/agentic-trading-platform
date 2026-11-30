@@ -150,6 +150,34 @@ function validateRevenueBreakdownRow(row, symbol) {
   }
 }
 
+function savedSymbol(value) {
+  check(typeof value === 'string' && value.length <= 32 && /^[A-Z0-9_]+\.[A-Za-z0-9_.-]+$/.test(value),
+    'Invalid saved market symbol.');
+}
+function validatePlateStocks(rows) {
+  const symbols = rows.map(row => row.symbol);
+  check(new Set(symbols).size === rows.length, 'Duplicate plate-stock symbol.');
+  for (const row of rows) {
+    savedSymbol(row.symbol);
+    check(typeof row.name === 'string', 'Invalid plate-stock name.');
+    for (const key of ['sc_name', 'tc_name']) if (Object.hasOwn(row, key))
+      check(typeof row[key] === 'string', 'Invalid plate-stock translation.');
+    for (const key of ['valuation_val', 'market_cap', 'forward_value']) if (Object.hasOwn(row, key))
+      check(revenueDecimal(row[key]), 'Invalid plate-stock decimal.');
+    check(revenueDecimal(row.valuation_percentile) && Number(row.valuation_percentile) >= 0 &&
+      Number(row.valuation_percentile) <= 100, 'Invalid plate-stock percentile.');
+  }
+}
+function validateEconomicCalendar(rows) {
+  const identities = rows.map(row => row.unique_id);
+  check(new Set(identities).size === rows.length, 'Duplicate economic event.');
+  for (const row of rows) {
+    check(row.star >= 0 && row.star <= 5, 'Invalid economic event importance.');
+    earningsWhole(row.event_time, 0, 8.64e12, 'Invalid economic event clock.');
+    earningsWhole(row.country, 0, Number.MAX_SAFE_INTEGER, 'Invalid economic event country.');
+  }
+}
+
 const ownerPlateTypes = new Set(['INDUSTRY', 'CONCEPT', 'OTHER']);
 const ownerPlateOptional = ['sc_name', 'tc_name', 'plate_sc_name', 'plate_tc_name'];
 function validateOwnerPlate(rows, symbol) {
@@ -431,6 +459,13 @@ function pagination(page, required, operation, rows) {
     check(page.completed ? page.next_page_token === null : page.next_page_token === page.next_cursor && rows.length > 0,
       'Invalid buyback continuation.');
   }
+  if (['read.plate-stocks', 'read.economic-calendar-hot', 'read.economic-calendar-search'].includes(operation)) {
+    check(Object.hasOwn(page, 'next_page_token'));
+    check(page.completed ? page.next_page_token === null
+      : page.next_page_token === page.next_cursor && rows.length > 0, 'Invalid market continuation.');
+    if (operation === 'read.plate-stocks')
+      check(page.next_cursor === null || /^-?[0-9]+$/.test(page.next_cursor), 'Invalid plate-stock cursor.');
+  }
   return { completed: page.completed, cursor: page.next_cursor, total: page.total ?? null };
 }
 
@@ -484,6 +519,8 @@ export async function readResearchPage(file) {
   if (operation === 'read.revenue-breakdown') rows.forEach(row => validateRevenueBreakdownRow(row, symbol));
   if (operation === 'read.financial-estimates') validateFinancialEstimates(rows, symbol);
   if (operation === 'read.owner-plate') validateOwnerPlate(rows, symbol);
+  if (operation === 'read.plate-stocks') validatePlateStocks(rows);
+  if (['read.economic-calendar-hot', 'read.economic-calendar-search'].includes(operation)) validateEconomicCalendar(rows);
   if (operation === 'read.earnings-card') validateEarningsCard(rows, symbol);
   if (operation === 'read.jp-performance-progress') validateJpPerformanceProgress(rows, symbol);
   if (operation === 'read.jp-performance-revised') validateJpPerformanceRevised(rows, symbol);

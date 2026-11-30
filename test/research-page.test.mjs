@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { marketPage, marketRestSpecs } from '../runtime/moomoo-market-rest.mjs';
 import { researchMapping } from '../runtime/moomoo-research.mjs';
-import { marketRestRoutes, describeMoomooArk, describeMoomooOwnerPlate, describeMoomooResearch, describeMoomooCorporateActions } from 'agentic-gateway/connectors/moomoo-market-rest';
+import { marketRestRoutes, describeMoomooArk, describeMoomooOwnerPlate, describeMoomooResearch, describeMoomooCorporateActions, describeMoomooValuation, describeMoomooCalendar } from 'agentic-gateway/connectors/moomoo-market-rest';
 import { arkTools, researchRestTools } from '../src/moomoo-research-tools.mjs';
 import { captureCalendarFixture } from '../scripts/export-calendar-fixture.mjs';
 import { researchDisplaySchema } from '../src/research-display-schema.mjs';
@@ -58,7 +58,8 @@ test('every reviewed research mapping has named columns, units and a readable em
     const page = await readResearchPage(gateway(name, rows, rows.map(() => ({})), schema.paged
       ? { pagination: { completed: true, next_cursor: null, total: 0, ...(name === 'read.candle-history' && { next_page_token: null, next_time: null }),
           ...(name === 'read.capital-flow-history' && { next_time: null }),
-          ...(name === 'read.stock-buybacks' && { next_page_token: null }) } } : {}));
+          ...(name === 'read.stock-buybacks' && { next_page_token: null }),
+          ...(['read.plate-stocks', 'read.economic-calendar-hot', 'read.economic-calendar-search'].includes(name) && { next_page_token: null }) } } : {}));
     assert.deepEqual(page.rows, rows);
     assert.equal(page.units, schema.units);
   }
@@ -262,6 +263,65 @@ test('saved stock buybacks follow the Gateway descriptor and preserve both shape
     { pagination: { completed: true, next_cursor: null, next_page_token: null } }));
   assert.deepEqual(terminal.rows, []);
   assert.deepEqual(terminal.pagination, { completed: true, cursor: null, total: null });
+});
+
+test('saved plate stocks preserve exact valuation decimals, optional translations and numeric cursors', async () => {
+  const operation = 'read.plate-stocks', schema = researchDisplaySchema[operation];
+  const descriptor = describeMoomooValuation('quote_valuation_plate_stock_list');
+  assert.deepEqual([...schema.columns, ...schema.optional].sort(), Object.keys(descriptor.fields).sort());
+  assert.deepEqual([...schema.decimalText].sort(), [...descriptor.decimal_text].sort());
+  assert.equal(schema.rowLimit, 50);
+  assert.equal(schema.cursorLimit, 1000);
+  const row = { symbol: 'HK.00700', name: 'Tencent', sc_name: '腾讯控股', tc_name: '騰訊控股',
+    valuation_val: '9007199254740993.1000', forward_value: '-2.5000e-03',
+    valuation_percentile: '12.345678901234567', market_cap: '987654321.0000' };
+  const open = (rows, page) => readResearchPage(gateway(operation, rows, rows.map(() => ({})), { pagination: page }));
+  const more = { completed: false, next_cursor: '42', next_page_token: '42', total: 100 };
+  const page = await open([row], more);
+  assert.deepEqual(page.rows, [row]);
+  assert.deepEqual(page.pagination, { completed: false, cursor: '42', total: 100 });
+  const { sc_name, tc_name, forward_value, ...minimal } = row;
+  assert.deepEqual((await open([minimal], more)).rows, [minimal]);
+  for (const bad of [{ ...row, symbol: 'hk.00700' }, { ...row, valuation_val: 1.5 },
+    { ...row, valuation_percentile: '100.0001' }, { ...row, forward_value: '1e999' }])
+    await assert.rejects(open([bad], more), /invalid research result|plate-stock|saved market symbol/i);
+  await assert.rejects(open([row, row], more), /Duplicate plate-stock/i);
+  await assert.rejects(open([row], { ...more, next_cursor: 'opaque/1', next_page_token: 'opaque/1' }), /Invalid plate-stock cursor/i);
+  await assert.rejects(open([], more), /Invalid market continuation/i);
+  await assert.rejects(open([row], { completed: false, next_cursor: '42' }), /invalid research result/i);
+  const terminal = await open([], { completed: true, next_cursor: null, next_page_token: null });
+  assert.deepEqual(terminal.pagination, { completed: true, cursor: null, total: null });
+});
+
+test('saved native economic calendars retain source event fields, integer clocks, unique identities and opaque cursors', async () => {
+  const row = { event_text: 'CPI year over year', previous: '0.1200%', predictive: '0.1300%', announce: '0.1250%',
+    star: 3, event_time: 1780194341, country: 1, currency: 'USD', unit: '%', unique_id: 123456789,
+    detail_url: 'https://example.com/events/123456789' };
+  for (const [operation, tool, limit] of [
+    ['read.economic-calendar-hot', 'quote_economic_calendar_hot', 20],
+    ['read.economic-calendar-search', 'quote_economic_calendar_search', 30],
+  ]) {
+    const schema = researchDisplaySchema[operation], descriptor = describeMoomooCalendar(tool);
+    assert.deepEqual(schema.columns, Object.keys(descriptor.fields));
+    assert.deepEqual(schema.integers, descriptor.integers);
+    assert.deepEqual(schema.text, descriptor.text);
+    assert.equal(schema.rowLimit, limit);
+    assert.equal(schema.cursorLimit, 20);
+    const open = (rows, page) => readResearchPage(gateway(operation, rows, rows.map(() => ({})), { pagination: page }));
+    const more = { completed: false, next_cursor: 'next/+2', next_page_token: 'next/+2' };
+    const page = await open([row], more);
+    assert.deepEqual(page.rows, [row]);
+    assert.deepEqual(page.pagination, { completed: false, cursor: 'next/+2', total: null });
+    for (const bad of [{ ...row, star: 6 }, { ...row, event_time: -1 }, { ...row, country: -1 },
+      { ...row, unique_id: 1.5 }, { ...row, event_time: 8.640000000001e12 }])
+      await assert.rejects(open([bad], more), /invalid research result|economic event/i);
+    await assert.rejects(open([row, row], more), /Duplicate economic event/i);
+    await assert.rejects(open([], more), /Invalid market continuation/i);
+    await assert.rejects(open([row], { ...more, next_page_token: 'different' }), /Invalid market continuation/i);
+    await assert.rejects(open([row], { completed: false, next_cursor: 'x'.repeat(21), next_page_token: 'x'.repeat(21) }), /invalid research result/i);
+    const terminal = await open([], { completed: true, next_cursor: null, next_page_token: null });
+    assert.deepEqual(terminal.pagination, { completed: true, cursor: null, total: null });
+  }
 });
 
 test('saved revenue breakdown preserves nested exact decimals, fiscal selectors and screening dates while rejecting malformed dimensions', async () => {
