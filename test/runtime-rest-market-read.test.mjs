@@ -234,17 +234,12 @@ test('analyst consensus binds the symbol, preserves the rating scale, ratios, pr
     calls => assert.equal(calls.length, 0)), /INVALID_PARAMETER/);
 });
 
-test('owner plate is REST-only, binds one symbol and preserves sector names, plate identity, type and optional translations', async t => {
+test('owner plate shares a REST projection, binds one symbol and preserves sector names, plate identity, type and optional translations', async t => {
   const operation = 'read.owner-plate', spec = marketRestSpecs[operation], inputs = { symbol: 'HK.00700' };
-  assert.equal(requiresMarketRest(operation, spec.tool), true);
+  assert.equal(requiresMarketRest(operation, spec.tool), false);
   assert.equal(Object.hasOwn(researchMapping.operations, operation), false);
   assert.equal(Object.hasOwn(researchMcpMapping.operations, operation), false);
   assert.throws(() => researchToolArguments(operation, inputs), /INVALID_MAPPING/);
-  const mcpMapping = { ...marketRestMapping, protocol: '2025-11-25' };
-  const mcpProvider = { ...definition, mapping: mcpMapping, mapping_digest: sha(mcpMapping),
-    transport: { kind: 'MCP', origin: 'https://webapi.moomoo.com/mcp', protocol: mcpMapping.protocol } };
-  assert.throws(() => createMcpMarketReadAdapter({ provider: mcpProvider, token: 'fixture-token-000000', mapping: mcpMapping,
-    attestation, scope, candidate, now }), /INVALID_MAPPING/);
   const sector = { name: '富途控股', sc_name: '富途控股', tc_name: '富途控股', plate_code: 'US.LIST2517',
     plate_name: 'Popular Chinese Concept Stocks', plate_sc_name: '热门中概股', plate_tc_name: '熱門中概股', plate_type: 'CONCEPT' };
   const result = await researchRead(t, operation, inputs, { ret_code: 0, data: { sectors: [sector] } }, calls =>
