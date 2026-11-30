@@ -1,12 +1,15 @@
 import fieldRegister from 'agentic-gateway/connectors/moomoo-fields.json' with { type: 'json' };
-import { arkTools, rankingTools, regionalIpoTools, researchRestTools, researchTools, sessionTools } from '../src/moomoo-research-tools.mjs';
+import { arkTools, rankingTools, regionalIpoTools, researchRestTools, researchTools, referenceDataTools, sessionTools } from '../src/moomoo-research-tools.mjs';
 import { buildMoomooSessionArguments, buildMoomooCapitalFlowArguments, describeMoomooCapitalFlow, buildMoomooAnalystConsensusArguments, describeMoomooAnalystConsensus, buildMoomooCorporateActionsArguments, describeMoomooCorporateActions, buildMoomooFinancialsArguments, describeMoomooFinancials, buildMoomooValuationArguments, describeMoomooValuation, buildMoomooCalendarArguments, describeMoomooCalendar, buildMoomooMarketRequest, projectMoomooMarketResponse, marketRestRoutes } from 'agentic-gateway/connectors/moomoo-market-rest';
+import { buildMoomooReferenceDataArguments, buildMoomooReferenceDataRequest, describeMoomooReferenceData, projectMoomooReferenceDataResponse, referenceDataRoutes } from 'agentic-gateway/connectors/moomoo-reference-data';
 import { requireThat, sha } from './core.mjs';
 import { researchMapping } from './moomoo-research.mjs';
 
 const profile = 'moomoo-market-rest/v1';
 const restOnly = {
   ...arkTools, ...rankingTools, ...regionalIpoTools, ...researchRestTools,
+  'read.search-quote': referenceDataTools['read.search-quote'],
+  'read.historical-info': referenceDataTools['read.historical-info'],
   'read.candle-history': 'quote_history_kline',
   'read.dividend-calendar': 'rest_dividend_calendar',
   'read.dividend-statistics': 'quote_corporate_actions_dividend_statistics',
@@ -22,6 +25,7 @@ export function requiresMarketRest(operation, tool) {
 }
 export const marketRestSpecs = Object.fromEntries(Object.entries({
   ...sessionTools,
+  ...referenceDataTools,
   'read.ticker': 'quote_stock_quote', 'read.depth': 'quote_order_book',
   'read.tape': 'quote_rt_ticker', 'read.candles': 'quote_cur_kline', ...restOnly,
   'read.capital-distribution': 'quote_capital_distribution',
@@ -37,7 +41,9 @@ export const marketRestSpecs = Object.fromEntries(Object.entries({
   'read.earnings-price-move': 'quote_financials_earnings_price_move',
   ...Object.fromEntries(Object.entries(researchTools).filter(([operation]) => operation.startsWith('read.company-'))),
 }).map(([operation, tool]) => {
-  const [method, path] = marketRestRoutes[tool].split(' ');
+  const route = Object.hasOwn(referenceDataRoutes, tool) ? referenceDataRoutes[tool] : marketRestRoutes[tool];
+  if (!route) throw Error('Missing market REST route for ' + tool);
+  const [method, path] = route.split(' ');
   const spec = { profile, tool, method, path, rows_path: [], pin_inputs: true };
   return [operation, { ...spec, schema_digest: sha(spec) }];
 }));
@@ -189,9 +195,39 @@ export function calendarMcpArguments(spec, inputs, allowed) {
   return buildMoomooCalendarArguments(spec.tool, parameters);
 }
 
+const referenceMcpProfile = 'moomoo-reference-data-mcp/v1';
+const referenceMcpTools = Object.freeze({ 'read.stock-basicinfo': referenceDataTools['read.stock-basicinfo'] });
+export const referenceDataMcpSpecs = Object.fromEntries(Object.entries(referenceMcpTools).map(([op, tool]) => [op,
+  { profile: referenceMcpProfile, tool, rows_path: [], pin_inputs: true, projection_digest: sha(describeMoomooReferenceData(tool)) }]));
+export const referenceDataMcpMapping = { protocol: '2025-11-25', operations: referenceDataMcpSpecs };
+export function isReferenceDataMcp(operation, spec) {
+  return Object.hasOwn(referenceMcpTools, operation) || Object.values(referenceMcpTools).includes(spec.tool) || spec.profile === referenceMcpProfile;
+}
+export function verifyReferenceDataMcp(operation, spec) {
+  requireThat(Object.hasOwn(referenceDataMcpSpecs, operation) && sha(referenceDataMcpSpecs[operation]) === sha(spec), 'INVALID_MAPPING');
+}
+export function referenceDataMcpArguments(spec, inputs, allowed) {
+  const { grant, ...parameters } = inputs;
+  requireThat(allowed.name === spec.tool && allowed.inputs_digest === sha(parameters), 'SCOPE_DENIED');
+  return buildMoomooReferenceDataArguments(spec.tool, parameters);
+}
+export function validateReferenceMcpSource(spec, source) {
+  const exact = new Set(describeMoomooReferenceData(spec.tool).decimal_text ?? []);
+  const visit = value => {
+    if (value === null || typeof value !== 'object') return;
+    if (Array.isArray(value)) { value.forEach(visit); return; }
+    for (const [key, item] of Object.entries(value)) {
+      if (exact.has(key) && typeof item === 'number')
+        requireThat(!Number.isInteger(item) || Number.isSafeInteger(item), 'INVALID_PAGE');
+      visit(item);
+    }
+  };
+  visit(source);
+}
+
 export const marketRestMapping = { protocol: '1.0', operations: { ...researchMapping.operations, ...marketRestSpecs } };
 export function isMarketRest(spec) {
-  return spec?.profile === profile || spec?.tool && Object.hasOwn(marketRestRoutes, spec.tool);
+  return spec?.profile === profile || spec?.tool && (Object.hasOwn(marketRestRoutes, spec.tool) || Object.hasOwn(referenceDataRoutes, spec.tool));
 }
 export function verifyMarketRest(operation, spec, origin) {
   requireThat(Object.hasOwn(marketRestSpecs, operation) && sha(spec) === sha(marketRestSpecs[operation]) &&
@@ -201,9 +237,18 @@ export function marketRequest(spec, inputs, allowed) {
   const { grant, ...parameters } = inputs;
   requireThat(allowed.name === spec.tool && allowed.schema_digest === spec.schema_digest, 'SCHEMA_DRIFT');
   requireThat(allowed.inputs_digest === sha(parameters), 'SCOPE_DENIED');
-  return buildMoomooMarketRequest(spec.tool, parameters);
+  return Object.hasOwn(referenceDataRoutes, spec.tool)
+    ? buildMoomooReferenceDataRequest(spec.tool, parameters)
+    : buildMoomooMarketRequest(spec.tool, parameters);
 }
 export function marketPage(spec, parameters, wire) {
+  if (Object.hasOwn(referenceDataRoutes, spec.tool)) {
+    const projected = projectMoomooReferenceDataResponse(spec.tool, parameters, wire);
+    const rows = spec.tool === 'quote_historical_info'
+      ? projected.rows.map(row => ({ ...row, symbol: parameters.symbol, date: parameters.date }))
+      : projected.rows;
+    return { rows, decimals: rows.map(() => ({})) };
+  }
   const { rows, requested, pagination, metadata, summary } = projectMoomooMarketResponse(spec.tool, parameters, wire);
   // Bind the signed candle selectors to each visible bar also when opening the saved page offline.
   const page = { rows: requested ? rows.map(row => ({ ...row, ...requested })) : rows, decimals: rows.map(() => ({})) };

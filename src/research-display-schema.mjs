@@ -1,7 +1,8 @@
 import { researchMapping } from '../runtime/moomoo-research.mjs';
 import { marketRestSpecs } from '../runtime/moomoo-market-rest.mjs';
 import { describeMoomooArk, describeMoomooIpo, describeMoomooOwnerPlate, describeMoomooRanking, describeMoomooResearch, describeMoomooValuation, describeMoomooCalendar } from 'agentic-gateway/connectors/moomoo-market-rest';
-import { arkTools, rankingTools, regionalIpoTools, researchRestTools } from './moomoo-research-tools.mjs';
+import { describeMoomooReferenceData } from 'agentic-gateway/connectors/moomoo-reference-data';
+import { arkTools, rankingTools, regionalIpoTools, referenceDataTools, researchRestTools } from './moomoo-research-tools.mjs';
 import { researchRouteUnits } from './provider-coverage.mjs';
 
 // The builder seals these display fields. Dispatch definitions and Node runtime dependencies stay on the host.
@@ -47,6 +48,19 @@ function gatewayPagedColumns(spec) {
 function ownerPlateColumns() {
   const spec = describeMoomooOwnerPlate();
   return { columns: Object.keys(spec.fields), optional: spec.optional, text: spec.text, rowLimit: spec.series_limit };
+}
+function referenceDataColumns(tool) {
+  const spec = describeMoomooReferenceData(tool);
+  return {
+    columns: Object.keys(spec.fields).filter(name => !spec.optional?.includes(name)),
+    ...(spec.optional && { optional: spec.optional }),
+    ...(spec.text && { text: spec.text }),
+    ...(spec.integers && { integers: spec.integers }),
+    ...(spec.decimal_text && { decimalText: spec.decimal_text }),
+    ...(spec.booleans && { booleans: spec.booleans }),
+    ...(spec.nullable && { nullable: spec.nullable }),
+    rowLimit: spec.row_limit ? spec.params[spec.row_limit.input].integer[1] : spec.series_limit ?? 600,
+  };
 }
 function arkFields(names, descriptor, optional = []) {
   const dates = descriptor.date.filter(name => names.includes(name));
@@ -101,6 +115,7 @@ const jpProgressItemDisplay = {
   text: ['actual_value', 'initial_company_forecast', 'latest_company_forecast', 'analyst_consensus'], rowLimit: 100,
 };
 const marketColumns = {
+  ...Object.fromEntries(Object.entries(referenceDataTools).map(([operation, tool]) => [operation, referenceDataColumns(tool)])),
   ...Object.fromEntries(Object.entries(arkTools).map(([operation, tool]) => [operation, arkColumns(tool)])),
   ...Object.fromEntries(Object.entries(researchRestTools).map(([operation, tool]) =>
     [operation, researchRestColumns(tool)])),

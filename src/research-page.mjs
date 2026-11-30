@@ -154,6 +154,42 @@ function savedSymbol(value) {
   check(typeof value === 'string' && value.length <= 32 && /^[A-Z0-9_]+\.[A-Za-z0-9_.-]+$/.test(value),
     'Invalid saved market symbol.');
 }
+function exactIdentifier(value) {
+  check(typeof value === 'string' && /^\d{1,96}$/.test(value), 'Invalid saved exact identifier.');
+}
+function validateSearchQuote(rows) {
+  for (const row of rows) {
+    check(typeof row.code === 'string' && row.code.length <= 128 && /^[A-Z0-9_]+\.[A-Za-z0-9_.-]+$/.test(row.code),
+      'Invalid saved search symbol.');
+    check(typeof row.sec_type === 'string' || Number.isSafeInteger(row.sec_type) && row.sec_type >= 0 && row.sec_type <= 2147483647,
+      'Invalid saved security type.');
+    if (Object.hasOwn(row, 'stock_id')) exactIdentifier(row.stock_id);
+  }
+}
+function validateStockBasicInfo(rows) {
+  const codes = rows.map(row => row.code);
+  check(new Set(codes).size === rows.length, 'Duplicate stock-basicinfo symbol.');
+  for (const row of rows) {
+    savedSymbol(row.code);
+    earningsWhole(row.lot_size, 0, Number.MAX_SAFE_INTEGER, 'Invalid stock lot size.');
+    earningsWhole(row.listing_date, 0, 8.64e15, 'Invalid stock listing date.');
+    exactIdentifier(row.stock_id);
+    check(typeof row.suspension === 'boolean' && typeof row.main_contract === 'boolean', 'Invalid stock contract flags.');
+    check(row.contract_size === null || Number.isSafeInteger(row.contract_size) && row.contract_size >= 0,
+      'Invalid stock contract size.');
+  }
+}
+function validateHistoricalInfo(rows, symbol) {
+  const identities = rows.map(row => row.symbol + ':' + row.date);
+  check(new Set(identities).size <= 1, 'Mixed historical-info identities.');
+  for (const row of rows) {
+    savedSymbol(row.symbol);
+    check(row.symbol === (symbol ?? row.symbol), 'A saved historical row has the wrong symbol.');
+    dividendDate(row.date);
+    for (const key of ['listing_time', 'delisting_time']) if (Object.hasOwn(row, key))
+      earningsWhole(row[key], 0, 8.64e12, 'Invalid historical listing clock.');
+  }
+}
 function validatePlateStocks(rows) {
   const symbols = rows.map(row => row.symbol);
   check(new Set(symbols).size === rows.length, 'Duplicate plate-stock symbol.');
@@ -508,9 +544,14 @@ export async function readResearchPage(file) {
   check((mock && data.decimals === undefined) || (Array.isArray(data.decimals) && data.decimals.length === data.rows.length),
     'The source decimals do not match the page.');
   const observed = isoTime(data.at);
-  const symbol = data.market?.symbol;
-  check(symbol == null || typeof symbol === 'string' && symbol.length <= 128);
+  const marketSymbol = data.market?.symbol;
+  check(marketSymbol == null || typeof marketSymbol === 'string' && marketSymbol.length <= 128);
   const rows = data.rows.map((row, i) => projectRow(row, schema, data.decimals?.[i]));
+  const symbol = operation === 'read.historical-info' ? marketSymbol ?? rows[0]?.symbol : marketSymbol;
+  check(symbol == null || typeof symbol === 'string' && symbol.length <= 128);
+  if (operation === 'read.search-quote') validateSearchQuote(rows);
+  if (operation === 'read.stock-basicinfo') validateStockBasicInfo(rows);
+  if (operation === 'read.historical-info') validateHistoricalInfo(rows, symbol);
   if (operation === 'read.stock-buybacks') rows.forEach(validateBuybackRow);
   if (operation === 'read.dividend-statistics') {
     check(data.rows.every(row => !Object.hasOwn(row, 'next_ex_date_timestamp')), 'A next dividend cannot have an ex-date timestamp.');
