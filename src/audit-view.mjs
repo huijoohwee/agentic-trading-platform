@@ -48,6 +48,16 @@ export function auditStore(adapter) {
   return { latest, accept };
 }
 
+function renderFacts(list, facts) {
+  list.replaceChildren(...facts.map(([label, detail]) => {
+    const row = document.createElement('div'), name = document.createElement('dt'), result = document.createElement('dd');
+    name.textContent = label;
+    result.textContent = detail;
+    row.append(name, result);
+    return row;
+  }));
+}
+
 export async function mountAudit(panel) {
   const el = id => panel.querySelector('#audit-' + id);
   const store = auditStore(new IndexedDBAdapter({ databaseName:baseId }));
@@ -234,19 +244,36 @@ export async function mountAudit(panel) {
         ['Simulator write requirements', report.simulatorWrites.prerequisites.join(' · ')],
         ['Owner decision ' + report.ownerDecision.id, report.ownerDecision.detail],
       ];
-      exitResults.replaceChildren(...facts.map(([label, detail]) => {
-        const row = document.createElement('div'), name = document.createElement('dt'), result = document.createElement('dd');
-        name.textContent = label;
-        result.textContent = detail;
-        row.append(name, result);
-        return row;
-      }));
+      renderFacts(exitResults, facts);
       el('feedback').textContent = 'Replayed synthetic exit evidence. Zero broker calls.';
     } catch (error) { el('feedback').textContent = error.message; }
     finally { el('files').disabled = false; }
   };
-  el('files').querySelector('label[for="audit-input"]').before(fixtureLabel, loadFixture, scanSetups, rehearseExit);
-  el('files').after(setupResults, exitResults);
+  const checkCalls = document.createElement('button');
+  checkCalls.type = 'button';
+  checkCalls.textContent = 'Check long-call fixtures';
+  const callResults = document.createElement('dl');
+  callResults.className = 'facts';
+  callResults.setAttribute('aria-label', 'Long-call fixture results');
+  checkCalls.onclick = async () => {
+    el('files').disabled = true;
+    try {
+      const { longCallFixtureReport } = await import('./long-call.mjs');
+      const { results } = await longCallFixtureReport();
+      renderFacts(callResults, results.map(({ label, report: { eligibility, sizing } }) => {
+        if (eligibility.state !== 'PASS')
+          return [label, eligibility.state + ' · ' + eligibility.reason.toLowerCase().replaceAll('_', ' ')];
+        const decisions = sizing.ownerDecisions.map(({ decision }) => decision).join(', ');
+        const preview = sizing.preview;
+        return [label, 'Eligible · ' + (preview ? 'Risk-budget ceiling ' + preview.maxContracts + ' contracts · '
+          : sizing.reason.toLowerCase().replaceAll('_', ' ') + ' · ') + 'Sizing blocked by ' + decisions];
+      }));
+      el('feedback').textContent = 'Evaluated nine synthetic long-call fixtures.';
+    } catch (error) { el('feedback').textContent = error.message; }
+    finally { el('files').disabled = false; }
+  };
+  el('files').querySelector('label[for="audit-input"]').before(fixtureLabel, loadFixture, scanSetups, rehearseExit, checkCalls);
+  el('files').after(setupResults, exitResults, callResults);
   render();
   el('files').disabled = false;
 }

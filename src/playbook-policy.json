@@ -85,6 +85,10 @@
       "optionStopBasis": {"value": "intraday", "section": "Exits and protection"}
     }
   },
+  "longCallRules": {
+    "dte": {"value": [60, 90], "section": "Options"},
+    "delta": {"value": [0.70, 0.80], "section": "Options"}
+  },
   "entryRules": {
     "earningsTradingDays": {"value": 2, "section": "Entry discipline"},
     "weakSectorException": {"value": {"relativeReturnPct": 10, "reclaimSessions": 3, "riskMultiplier": 0.5, "allocationPct": 6}, "section": "Sector strength"}

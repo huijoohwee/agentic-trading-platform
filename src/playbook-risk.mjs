@@ -57,13 +57,24 @@ export function playbookPortfolio(input, rows, totals, context) {
 
 const status = (state, reason, size = null) => ({ state, reason, size });
 
-// Compare against the exact decimal policy products, including at a one-share boundary.
-function maxShares(caps, unitCost) {
+export function entryRiskSelection(profile, selected) {
+  const cloud = profile.id === 'cloud';
+  const riskRule = policyValue(profile, 'entryRiskPct');
+  const riskPct = selected ?? (cloud ? null : riskRule);
+  if (!Number.isFinite(riskPct)) return { state: 'UNKNOWN', reason: 'ENTRY_RISK_SELECTION_REQUIRED' };
+  if (cloud ? riskPct < riskRule[0] || riskPct > riskRule[1] : riskPct <= 0 || riskPct > riskRule)
+    return { state: 'FAIL', reason: 'ENTRY_RISK_OUT_OF_RANGE' };
+  return { state: 'PASS', riskPct };
+}
+
+
+// Find the last whole unit that fits the supplied exact decimal caps.
+export function maxWholeUnits(fits) {
   let low = 0;
   let high = Number.MAX_SAFE_INTEGER;
   while (low < high) {
     const mid = low + Math.ceil((high - low) / 2);
-    if (caps.every(({ room, cost }) => decimalSign([...room, [-mid, cost ?? unitCost]]) >= 0))
+    if (fits(mid))
       low = mid;
     else high = mid - 1;
   }
@@ -80,11 +91,8 @@ export function playbookSize({ ticket, profile, context, facts, sector, portfoli
     return status('UNKNOWN', 'PORTFOLIO_STOPS_OR_MARKS_MISSING');
   if (!portfolio.stockOnly) return status('UNKNOWN', 'MULTI_ASSET_EXPOSURE_UNDEFINED');
   const cloud = profile.id === 'cloud';
-  const riskRule = policyValue(profile, 'entryRiskPct');
-  const riskPct = facts.riskPct ?? (cloud ? null : riskRule);
-  if (!Number.isFinite(riskPct)) return status('UNKNOWN', 'ENTRY_RISK_SELECTION_REQUIRED');
-  if (cloud ? riskPct < riskRule[0] || riskPct > riskRule[1] : riskPct <= 0 || riskPct > riskRule)
-    return status('FAIL', 'ENTRY_RISK_OUT_OF_RANGE');
+  const { state: riskState, reason: riskReason, riskPct } = entryRiskSelection(profile, facts.riskPct);
+  if (riskState !== 'PASS') return status(riskState, riskReason);
   const multiplier = posture === 'CAUTIOUS' ? policyValue(profile, 'cautiousRiskMultiplier') : 1;
   if (multiplier === null) return status('UNKNOWN', 'CAUTIOUS_SIZE_UNDEFINED');
   const exceptionMultiplier = exception ? policyValue(profile, 'weakSectorException').riskMultiplier : 1;
@@ -140,7 +148,8 @@ export function playbookSize({ ticket, profile, context, facts, sector, portfoli
     caps.push({ room: addRoom, cost: unitRisk });
   }
 
-  const quantity = Math.floor(maxShares(caps, unitValue) * (position ? 1 : newPositionMultiplier));
+  const maximum = maxWholeUnits(qty => caps.every(({ room, cost }) => decimalSign([...room, [-qty, cost ?? unitValue]]) >= 0));
+  const quantity = Math.floor(maximum * (position ? 1 : newPositionMultiplier));
   const size = { quantity, riskBudget, perShareRisk: unitRisk, requested: ticket.qty };
   if (ticket.qty > quantity) return status('FAIL', 'SIZE_EXCEEDS_CAP', size);
   const { entries, orders } = context.session ?? {};

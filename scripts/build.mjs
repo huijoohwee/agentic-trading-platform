@@ -156,7 +156,7 @@ export async function assemble({ devDocumentPolicy } = {}) {
     ...['position-ledger', 'exit-advisor', 'kill-switch', 'playbook-management', 'playbook-management-fixture'].map(name => 'src/' + name + '.mjs'),
     ...['monitoring-cycle', 'playbook-monitoring-fixture'].map(name => 'src/' + name + '.mjs'),
     ...['setup-input', 'setups', 'setup-fixtures'].map(name => 'src/' + name + '.mjs'),
-    'src/exit-escalation-fixtures.mjs', 'src/playbook-policy.json',
+    'src/exit-escalation-fixtures.mjs', 'src/long-call.mjs', 'src/playbook-policy.json',
     'src/audit-view.mjs', 'src/local-audit.mjs', 'src/landing.mjs', 'src/audit-fixture.json',
     'src/forward-schedule.mjs', 'src/forward-rehearsal.mjs', 'src/competition-rules.mjs', 'src/replay.mjs', 'src/rehearsal-view.mjs', 'src/rehearsal-dashboard.mjs', 'src/rehearsal-workbook.mjs', 'src/rehearsal-analysis.mjs', 'src/rehearsal-worksheets.mjs', 'src/rehearsal-tables.mjs', 'src/rehearsal.json', 'src/runtime-view.mjs', 'src/simulator-receipt-view.mjs', 'src/private-receipt-view.mjs', 'src/trade-event-view.mjs', 'src/skills-toolbar.mjs', 'src/skills-panel.mjs', 'src/provider-coverage.mjs', 'src/moomoo-research-tools.mjs', 'src/coverage-view.mjs', 'src/coverage-routes-view.mjs', 'src/provider-capture.mjs', 'src/capture-view.mjs', 'src/provider-hosted.mjs', 'src/hosted-view.mjs', 'src/moomoo-desk-view.mjs', 'src/desk-diagrams.mjs', 'src/quote-display.mjs', 'src/quote-push-view.mjs', 'src/research-page.mjs', 'src/research-page-view.mjs'];
   for (const path of files) assets.set(path.replace(/^web\//, ''), await readFile(join(root, path)));

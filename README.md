@@ -75,6 +75,14 @@ In **Private cash-policy audit**, select **Rehearse exit escalation**, or run `n
 
 The observed cancels and fills are synthetic records. The rehearsal makes zero broker calls and places, amends and cancels zero orders. Resting-target placement, cancellation, and an aggressive sell-to-close limit stay blocked on Trading N4b admission, effect-specific recovery proof, a verified simulator alias, a current signed grant, independent paper approval, and provider-enforced $0 proof. The existing guard remains LIMIT-only. OD-10 still needs an owner decision on market fallback after one unfilled check and whether a partial fill counts. Fixture timestamps and prices are illustrative.
 
+### Check long-call eligibility and risk sizing
+
+Select **Check long-call fixtures** in the private audit or run `npm run audit:local -- --playbook-pb9`. To evaluate one custom synthetic input, save a fixture’s `input` object and pass its JSON file to the same command. The report checks buy-to-open US/USD calls with a contract-bound, current delta reading and an explicit multiplier. It measures calendar DTE from the New York market date. Both ends of the 60–90 DTE and 0.70–0.80 delta windows are inclusive.
+
+The Cloud preview divides an explicitly selected 0.5–1% equity risk budget by the full entry premium times the multiplier. The Desk preview uses premium less an explicit option-premium stop, times the multiplier, with at most 0.75% of equity. The result rounds down to whole contracts and shows the full premium debit per contract for both profiles. The risk-budget ceiling covers entry risk alone. Buying power, fees, posture and portfolio caps are needed for an actionable size.
+
+OD-01 requires a Cloud risk selection for each ticket and a confirmed premium-stop convention for Desk. OD-03 requires a definition of exposure, concentration and heat across stocks and options before assigning a final size. The fixture reports no final quantity. The signed paper guard continues to admit stocks and ETFs.
+
 ## Paper trading desk
 
 From the decision journal, select **Open paper trading desk**. The chart, market replay and calculations run in first-party code. The default venue has 24 synthetic USD instruments and twelve UTC intervals, including 10m and 3h. The selector also discovers markets installed by the local operator. The footer identifies the venue, data time and transport. The order book and tape show depth, spread, bid/ask pressure and aggressor direction where the source supplies them. Historical pools expose closed candles and volume.
