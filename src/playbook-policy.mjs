@@ -11,6 +11,13 @@ export async function playbookProfile(id) {
   return { ...profile, digest: await digest(canonical(profile)) };
 }
 
+// Management rules are versioned in the PB5 record. PB4 profile digests still restore old archives.
+export function playbookManagementRules(id) {
+  if (!playbookProfileIds.includes(id)) throw Error('Choose the cloud or desk playbook profile');
+  const { lossCount, reducedRiskPct, takeProfitR } = pack.managementRules;
+  return structuredClone({ lossCount, reducedRiskPct, takeProfitR, ...pack.managementRules[id] });
+}
+
 export const playbookSetupNames = Object.freeze([
   'Reversal Extension', 'Wedge Pop', 'EMA Crossback', 'Base n’ Break', 'CAN SLIM breakout',
   'Buyable gap-up', 'Ignite Bar', 'Volatility contraction',

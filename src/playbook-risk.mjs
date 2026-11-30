@@ -70,7 +70,8 @@ function maxShares(caps, unitCost) {
   return low;
 }
 
-export function playbookSize({ ticket, profile, context, facts, sector, portfolio, totals, fx, legacy, posture, exception }) {
+export function playbookSize({ ticket, profile, context, facts, sector, portfolio, totals, fx, legacy, posture, exception,
+  newPositionMultiplier = 1 }) {
   if (ticket.side !== 'BUY' || facts.kind !== 'STOCK') return status('FAIL', 'LONG_STOCK_ONLY');
   if (!positive(ticket.limit_price) || !positive(ticket.stop_price) || ticket.stop_price >= ticket.limit_price ||
       !units(ticket.qty) || ticket.qty === 0) return status('FAIL', 'INVALID_STOP_OR_QUANTITY');
@@ -139,7 +140,7 @@ export function playbookSize({ ticket, profile, context, facts, sector, portfoli
     caps.push({ room: addRoom, cost: unitRisk });
   }
 
-  const quantity = maxShares(caps, unitValue);
+  const quantity = Math.floor(maxShares(caps, unitValue) * (position ? 1 : newPositionMultiplier));
   const size = { quantity, riskBudget, perShareRisk: unitRisk, requested: ticket.qty };
   if (ticket.qty > quantity) return status('FAIL', 'SIZE_EXCEEDS_CAP', size);
   const { entries, orders } = context.session ?? {};
