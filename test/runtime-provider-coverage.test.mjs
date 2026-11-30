@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import catalog from 'agentic-gateway/connectors/moomoo-catalog.json' with { type: 'json' };
 import { marketRestSpecs } from '../runtime/moomoo-market-rest.mjs';
 import { researchMapping } from '../runtime/moomoo-research.mjs';
-import { arkTools, referenceDataTools, researchRestTools, researchTools, searchDiscoveryTools } from '../src/moomoo-research-tools.mjs';
+import { arkTools, indicatorTools, referenceDataTools, researchRestTools, researchTools, searchDiscoveryTools } from '../src/moomoo-research-tools.mjs';
 import { providerCoverage, providerCoverageForCatalog, coverageSummary, mappedReads, routeInventory, COVERAGE_INDEX } from '../src/provider-coverage.mjs';
 
 const statuses = ['mapped', 'candidate', 'paper-candidate', 'excluded'];
@@ -46,6 +46,8 @@ test('mapped reads cover the MCP market family and reviewed REST projections', (
   assert.ok(summary.mapped_operations.includes('read.revenue-breakdown'));
   assert.ok(summary.mapped_operations.includes('read.financial-estimates'));
   assert.ok(summary.mapped_operations.includes('read.owner-plate'));
+  assert.ok(summary.mapped_operations.includes('read.indicator-backtest'));
+  assert.ok(summary.mapped_operations.includes('read.indicator-polarity'));
   assert.ok(summary.mapped_operations.includes('read.earnings-card'));
   assert.ok(summary.mapped_operations.includes('read.jp-performance-progress'));
   assert.ok(summary.mapped_operations.includes('read.jp-performance-revised'));
@@ -57,9 +59,9 @@ test('mapped reads cover the MCP market family and reviewed REST projections', (
   assert.ok(summary.mapped_operations.includes('read.community-search'));
   assert.ok(summary.mapped_operations.includes('read.search-hot-stocks'));
   assert.ok(summary.mapped_operations.includes('read.search-hot-topics'));
-  assert.deepEqual(summary.rest_only_mapped, ['calendar', 'financial-estimates', 'earnings-card', 'jp-performance',
+  assert.deepEqual(summary.rest_only_mapped, ['calendar', 'indicators', 'financial-estimates', 'earnings-card', 'jp-performance',
     'dividend-statistics', 'influencer', 'etf', 'event-contract', 'crypto-market', 'stock-connect', 'chip-cbbc']);
-  assert.equal(mappedReads(providerCoverage).length, 100);
+  assert.equal(mappedReads(providerCoverage).length, 102);
   assert.ok(summary.excluded.includes('trading') && summary.excluded.includes('crypto-trading'));
   const calendar = providerCoverage.find(entry => entry.id === 'calendar');
   assert.equal(calendar.transport, 'REST');
@@ -78,11 +80,11 @@ test('the outstanding-query register maps owner plate over REST and MCP and reco
   const rows = csv.split(/\r?\n/).slice(1).map(line => Array.from(line.matchAll(/"((?:[^"]|"")*)"/g), match => match[1].replaceAll('""', '"')));
   assert.equal(rows.length, 238);
   assert.ok(rows.every(row => row.length === 17));
-  assert.equal(rows.filter(row => row[2] === 'mapped').length, 82);
-  assert.equal(rows.filter(row => row[2] === 'mapped' && row[0] === 'REST').length, 63);
+  assert.equal(rows.filter(row => row[2] === 'mapped').length, 84);
+  assert.equal(rows.filter(row => row[2] === 'mapped' && row[0] === 'REST').length, 65);
   const candidates = rows.filter(row => row[2] === 'candidate');
-  assert.equal(candidates.length, 156);
-  assert.equal(candidates.filter(row => row[0] === 'REST').length, 123);
+  assert.equal(candidates.length, 154);
+  assert.equal(candidates.filter(row => row[0] === 'REST').length, 121);
   assert.equal(candidates.filter(row => row[0] === 'MCP').length, 33);
   const ownerRest = rows.find(row => row[0] === 'REST' && row[1] === 'GET /api/v1.0/quote/{symbol}/owner-plate');
   assert.deepEqual([ownerRest[2], ownerRest[6], ownerRest[7], ownerRest[8]],
@@ -91,8 +93,17 @@ test('the outstanding-query register maps owner plate over REST and MCP and reco
   const ownerMcp = rows.find(row => row[0] === 'MCP' && row[1] === 'quote_owner_plate');
   assert.deepEqual([ownerMcp[2], ownerMcp[5], ownerMcp[6], ownerMcp[7], ownerMcp[8], ownerMcp[16]],
     ['mapped', 'mapped', 'quote_owner_plate', 'Signed local owner-plate MCP fixture', 'quote:read',
-      '94587c3aae0db789b8f5c4bbde2769856a825a98']);
+      '6c301b2baa82e5d0e971e1b15e8389de33ea1c3e']);
   assert.match(ownerMcp[11], /optional simplified and traditional Chinese translations/);
+  for (const [slug, units] of [
+    ['indicator-backtest', /effective polarity and period; nonnegative occurrence counts/],
+    ['indicator-polarity', /at most 15 unique indicator items and at most 600 exact decimal values/],
+  ]) {
+    const mapped = rows.find(row => row[0] === 'REST' && row[1] === 'GET /api/v1.0/quote/{symbol}/' + slug);
+    assert.deepEqual([mapped[2], mapped[6], mapped[7], mapped[8], mapped[16]],
+      ['mapped', '', 'Signed local market REST fixture', 'quote:read', '6c301b2baa82e5d0e971e1b15e8389de33ea1c3e']);
+    assert.match(mapped[11], units);
+  }
   for (const [transport, label, tool, evidence, units] of [
     ['REST', 'GET /api/v1.0/quote/search-quote', '', 'Signed local market REST fixture', /prefixed code.*exact stock ID/],
     ['REST', 'POST /api/v1.0/quote/stock-basicinfo', 'quote_stock_basicinfo', 'Signed local market REST fixture', /partial valid results/],
@@ -203,7 +214,7 @@ test('pinned route inventory reconciles aliases, transport-specific evidence and
     assert.equal(route.evidence, 'Signed local market REST fixture', operation);
   }
   assert.equal(on('MCP').filter(row => row.status === 'mapped').length, 43);
-  assert.equal(on('REST').filter(row => row.status === 'mapped').length, 107);
+  assert.equal(on('REST').filter(row => row.status === 'mapped').length, 109);
   for (const [transport, label] of [['REST', 'GET /api/v1.0/quote/{symbol}/research/analyst-consensus'], ['MCP', 'quote_research_analyst_consensus']]) {
     const consensus = on(transport).find(row => row.label === label);
     assert.equal(consensus.status, 'mapped', transport);
@@ -252,6 +263,21 @@ test('pinned route inventory reconciles aliases, transport-specific evidence and
   assert.deepEqual([ownerPlateMcpRoute.status, ownerPlateMcpRoute.scope, ownerPlateMcpRoute.evidence],
     ['mapped', 'quote:read', 'Signed local owner-plate MCP fixture']);
   assert.equal(ownerPlateMcpRoute.units, ownerPlateRoute.units);
+  const indicatorFamily = providerCoverage.find(entry => entry.id === 'indicators');
+  assert.deepEqual([indicatorFamily.status, indicatorFamily.transport, [...indicatorFamily.operations], [...indicatorFamily.mcp]],
+    ['mapped', 'REST', Object.keys(indicatorTools), []]);
+  assert.deepEqual(indicatorFamily.sources.map(source => source.sha256), [
+    '25bbaab6dd614705bcd30c00738c4849b1f6ef01463754b8e700810dd1118cbf',
+    '4fd3a689bbbb4d86b9a45804b4c8c8dca65bd99b2f26446d93ab84c67fb25187']);
+  for (const [slug, units] of [
+    ['indicator-backtest', /effective polarity and period; nonnegative occurrence counts/],
+    ['indicator-polarity', /at most 15 unique indicator items and at most 600 exact decimal values/],
+  ]) {
+    const route = on('REST').find(row => row.label === 'GET /api/v1.0/quote/{symbol}/' + slug);
+    assert.deepEqual([route.status, route.scope, route.evidence], ['mapped', 'quote:read', 'Signed local market REST fixture']);
+    assert.match(route.units, units);
+    assert.equal(on('MCP').find(row => row.label === 'quote_' + slug.replaceAll('-', '_')), undefined);
+  }
   const referenceFamily = providerCoverage.find(entry => entry.id === 'reference-data');
   assert.deepEqual([referenceFamily.status, referenceFamily.transport, [...referenceFamily.operations], [...referenceFamily.mcp]],
     ['mapped', 'MCP+REST', Object.keys(referenceDataTools), ['quote_stock_basicinfo']]);
@@ -315,7 +341,7 @@ test('pinned route inventory reconciles aliases, transport-specific evidence and
     ['mapped', 'quote:read', 'Signed local market REST fixture']);
   assert.match(dividendRoute.units, /newest-first annual per-share amounts/);
   assert.equal(on('MCP').find(row => row.label === 'quote_corporate_actions_dividend_statistics'), undefined);
-  assert.equal(coverageSummary(providerCoverageForCatalog(catalog)).families, 38);
+  assert.equal(coverageSummary(providerCoverageForCatalog(catalog)).families, 39);
   for (const [transport, label] of [['REST', 'GET /api/v1.0/quote/{symbol}/corporate-actions/buybacks'], ['MCP', 'quote_corporate_actions_buybacks']]) {
     const buybacks = on(transport).find(row => row.label === label);
     assert.equal(buybacks.status, 'mapped', transport);

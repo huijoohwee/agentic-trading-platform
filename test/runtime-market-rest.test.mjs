@@ -328,6 +328,16 @@ test('running gateway signs current and historical market REST reads, replays th
     const expected = buildMoomooMarketRequest(tool, inputs);
     cases.push([op, inputs, 'GET', expected.path.replace(/^\/api\/v1\.0\/quote\//, ''), null, data]);
   }
+  cases.push(['read.indicator-backtest', { symbol: 'US.AAPL', indicator_id: 7, polarity: 'OVER_BOUGHT', period: 'MINUTE_1' },
+    'GET', 'US.AAPL/indicator-backtest?indicator_id=7&polarity=OVER_BOUGHT&period=MINUTE_1', null,
+    { occurs_total: 12, occurs_up: 8, occurs_down: 4, probability_up: 'BACKTEST_PROB_UP', probability_down: 'BACKTEST_PROB_DOWN',
+      avg_change_pct: 'BACKTEST_AVG', max_up_pct: 'BACKTEST_MAX_UP', max_down_pct: 'BACKTEST_MAX_DOWN' }]);
+  cases.push(['read.indicator-polarity', { symbol: 'US.AAPL', period: 'HOUR_1' },
+    'GET', 'US.AAPL/indicator-polarity?period=HOUR_1', null,
+    { overall_score: 'POLARITY_SCORE', update_time: 1792915200123, items: [
+      { indicator_id: 1, indicator_name: 'RSI', polarity: 'OVER_SOLD', values: ['POLARITY_VALUE_1', 'POLARITY_VALUE_2'] },
+      { indicator_id: 15, indicator_name: 'MACD', polarity: 'NEUTRAL', values: [] },
+    ] }]);
   const calls = [], network = globalThis.fetch;
   t.mock.method(globalThis, 'fetch', (url, options) => {
     if (new URL(url).hostname === '127.0.0.1') return network(url, options);
@@ -342,6 +352,12 @@ test('running gateway signs current and historical market REST reads, replays th
       .replace('"actual_yoy":12.345678901234567', '"actual_yoy":9007199254740993.1000')
       .replace('"predict_yoy":10.25', '"predict_yoy":-1.2500e-03')
       .replace('"surprise_pct":2.332673303408927', '"surprise_pct":2.875000000000000001');
+    if (entry?.[0] === 'read.indicator-backtest') wire = wire
+      .replace('"BACKTEST_PROB_UP"', '66.666666666666666667').replace('"BACKTEST_PROB_DOWN"', '33.333333333333333333')
+      .replace('"BACKTEST_AVG"', '1.234567890123456789').replace('"BACKTEST_MAX_UP"', '9.876543210987654321')
+      .replace('"BACKTEST_MAX_DOWN"', '-4.321098765432109876');
+    if (entry?.[0] === 'read.indicator-polarity') wire = wire.replace('"POLARITY_SCORE"', '-12.34567890123456789')
+      .replace('"POLARITY_VALUE_1"', '20.123456789012345678').replace('"POLARITY_VALUE_2"', '30.000000000000000001');
     if (entry?.[0] === 'read.jp-performance-progress') wire = wire
       .replace('"performance_rate":75.12345678901234', '"performance_rate":75.123400000000000001')
       .replace('"progress_rate":80.125', '"progress_rate":80.125000000000000001')
@@ -546,4 +562,20 @@ test('running gateway signs current and historical market REST reads, replays th
   assert.equal(revised[0].sales_value, '1,200.00');
   assert.equal(revised[0].sales_revised_type, 'UP');
   assert.equal(revised[1].data_type, 'COMPANY_ACTUAL');
+  const backtest = pages['read.indicator-backtest'];
+  assert.equal(backtest.length, 1);
+  assert.deepEqual(backtest[0], { symbol: 'US.AAPL', indicator_id: 7, polarity: 'OVER_BOUGHT', period: 'MINUTE_1',
+    occurs_total: 12, occurs_up: 8, occurs_down: 4, probability_up: '66.666666666666666667',
+    probability_down: '33.333333333333333333', avg_change_pct: '1.234567890123456789',
+    max_up_pct: '9.876543210987654321', max_down_pct: '-4.321098765432109876' });
+  const polarity = pages['read.indicator-polarity'];
+  assert.equal(polarity.length, 1);
+  assert.equal(polarity[0].symbol, 'US.AAPL');
+  assert.equal(polarity[0].period, 'HOUR_1');
+  assert.equal(polarity[0].overall_score, '-12.34567890123456789');
+  assert.equal(polarity[0].update_time, 1792915200123);
+  assert.deepEqual(polarity[0].items, [
+    { indicator_id: 1, indicator_name: 'RSI', polarity: 'OVER_SOLD', values: ['20.123456789012345678', '30.000000000000000001'] },
+    { indicator_id: 15, indicator_name: 'MACD', polarity: 'NEUTRAL', values: [] },
+  ]);
 });

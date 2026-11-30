@@ -262,6 +262,76 @@ test('owner plate shares a REST projection, binds one symbol and preserves secto
     /INVALID_PARAMETER/);
 });
 
+test('indicator backtest is REST-only, binds string selectors and preserves exact aggregate percentages', async t => {
+  const operation = 'read.indicator-backtest', spec = marketRestSpecs[operation];
+  const inputs = { symbol: 'US.AAPL', indicator_id: 7, polarity: 'OVER_BOUGHT', period: 'MINUTE_1' };
+  assert.equal(requiresMarketRest(operation, spec.tool), true);
+  assert.equal(Object.hasOwn(researchMapping.operations, operation), false);
+  assert.equal(Object.hasOwn(researchMcpMapping.operations, operation), false);
+  assert.throws(() => researchToolArguments(operation, inputs), /INVALID_MAPPING/);
+  const data = { occurs_total: 12, occurs_up: 8, occurs_down: 4,
+    probability_up: '66.666666666666666667', probability_down: '33.333333333333333333',
+    avg_change_pct: '1.234567890123456789', max_up_pct: '9.876543210987654321', max_down_pct: '-4.321098765432109876' };
+  const result = await researchRead(t, operation, inputs, { ret_code: 0, data }, calls =>
+    assert.deepEqual(calls.map(call => call.url), ['https://webapi.moomoo.com/api/v1.0/quote/US.AAPL/indicator-backtest?indicator_id=7&polarity=OVER_BOUGHT&period=MINUTE_1']));
+  assert.deepEqual(result.rows, [{ symbol: inputs.symbol, indicator_id: 7, polarity: 'OVER_BOUGHT', period: 'MINUTE_1', ...data }]);
+  assert.deepEqual(result.decimals, [{}]);
+  assert.equal(result.pagination, undefined);
+  const defaults = await researchRead(t, operation, { symbol: inputs.symbol, indicator_id: 7 }, { ret_code: 0, data }, calls =>
+    assert.equal(calls[0].url, 'https://webapi.moomoo.com/api/v1.0/quote/US.AAPL/indicator-backtest?indicator_id=7'));
+  assert.equal(defaults.rows[0].polarity, 'OVER_SOLD');
+  assert.equal(defaults.rows[0].period, 'DAY_1');
+  for (const [code, reason] of [[-3, 'INVALID_PARAMETER'], [-7, 'INVALID_SYMBOL'], [-8, 'UNSUPPORTED'],
+    [-9, 'PERMISSION_DENIED|SCOPE_DENIED'], [-10, 'NO_DATA'], [-11, 'RATE_LIMITED'], [-2, 'PROVIDER_ERROR']])
+    await assert.rejects(researchRead(t, operation, inputs, { ret_code: code }), new RegExp(reason));
+  const zeroCalls = calls => assert.equal(calls.length, 0);
+  for (const bad of [{ symbol: 'us.aapl' }, { ...inputs, indicator_id: 0 }, { ...inputs, indicator_id: 16 },
+    { ...inputs, indicator_id: '7' }, { ...inputs, polarity: 1 }, { ...inputs, period: 'DAY' }, { ...inputs, account: 'private' }])
+    await assert.rejects(researchRead(t, operation, bad, {}, zeroCalls), /INVALID_PARAMETER/);
+  await assert.rejects(researchRead(t, operation, { ...inputs, period: 'DAY_1' }, { ret_code: 0, data }, zeroCalls, inputs), /SCOPE_DENIED/);
+  await assert.rejects(researchRead(t, operation, inputs, { ret_code: 0, data, pagination: { has_more: true } }), /INCOMPLETE_PAGE/);
+  for (const malformed of [
+    { occurs_total: 11, occurs_up: 8, occurs_down: 4 },
+    { ...data, occurs_total: '12' }, { ...data, probability_up: '100.0001' }, { ...data, avg_change_pct: 'NaN' },
+  ]) await assert.rejects(researchRead(t, operation, inputs, { ret_code: 0, data: malformed }), /INVALID_PAGE|PRECISION_UNKNOWN/);
+});
+
+test('indicator polarity is REST-only and preserves one aggregate with bounded nested exact values', async t => {
+  const operation = 'read.indicator-polarity', spec = marketRestSpecs[operation], inputs = { symbol: 'US.AAPL', period: 'HOUR_1' };
+  assert.equal(requiresMarketRest(operation, spec.tool), true);
+  assert.equal(Object.hasOwn(researchMapping.operations, operation), false);
+  assert.equal(Object.hasOwn(researchMcpMapping.operations, operation), false);
+  const data = { overall_score: '-12.34567890123456789', update_time: 1792915200123, items: [
+    { indicator_id: 1, indicator_name: 'RSI', polarity: 'OVER_SOLD', values: ['20.123456789012345678', '30.000000000000000001'] },
+    { indicator_id: 15, indicator_name: 'MACD', polarity: 'NEUTRAL', values: [] },
+  ] };
+  const result = await researchRead(t, operation, inputs, { ret_code: 0, data }, calls =>
+    assert.deepEqual(calls.map(call => call.url), ['https://webapi.moomoo.com/api/v1.0/quote/US.AAPL/indicator-polarity?period=HOUR_1']));
+  assert.deepEqual(result.rows, [{ symbol: inputs.symbol, period: 'HOUR_1', ...data }]);
+  assert.deepEqual(result.decimals, [{}]);
+  assert.equal(result.pagination, undefined);
+  const defaults = await researchRead(t, operation, { symbol: inputs.symbol }, { ret_code: 0, data }, calls =>
+    assert.equal(calls[0].url, 'https://webapi.moomoo.com/api/v1.0/quote/US.AAPL/indicator-polarity'));
+  assert.equal(defaults.rows[0].period, 'DAY_1');
+  const empty = await researchRead(t, operation, inputs, { ret_code: 0, data: { ...data, items: [] } });
+  assert.deepEqual(empty.rows[0].items, []);
+  for (const [code, reason] of [[-3, 'INVALID_PARAMETER'], [-7, 'INVALID_SYMBOL'], [-8, 'UNSUPPORTED'],
+    [-9, 'PERMISSION_DENIED|SCOPE_DENIED'], [-10, 'NO_DATA'], [-11, 'RATE_LIMITED'], [-2, 'PROVIDER_ERROR']])
+    await assert.rejects(researchRead(t, operation, inputs, { ret_code: code }), new RegExp(reason));
+  const zeroCalls = calls => assert.equal(calls.length, 0);
+  for (const bad of [{ symbol: 'us.aapl' }, { ...inputs, period: 'DAY' }, { ...inputs, indicator_id: 1 }])
+    await assert.rejects(researchRead(t, operation, bad, {}, zeroCalls), /INVALID_PARAMETER/);
+  await assert.rejects(researchRead(t, operation, { symbol: inputs.symbol }, { ret_code: 0, data }, zeroCalls, inputs), /SCOPE_DENIED/);
+  await assert.rejects(researchRead(t, operation, inputs, { ret_code: 0, data, pagination: { has_more: true } }), /INCOMPLETE_PAGE/);
+  for (const malformed of [
+    { ...data, items: [data.items[0], data.items[0]] },
+    { ...data, items: Array(16).fill(data.items[0]) },
+    { ...data, items: [{ ...data.items[0], values: Array(601).fill('1') }] },
+    { ...data, items: [{ ...data.items[0], values: ['NaN'] }] },
+    { ...data, update_time: '1792915200123' },
+  ]) await assert.rejects(researchRead(t, operation, inputs, { ret_code: 0, data: malformed }), /INVALID_PAGE|PRECISION_UNKNOWN/);
+});
+
 test('stock splits bind the symbol, preserve exact par value and share decimals, reform type and date clocks, and propagate provider errors', async t => {
   const inputs = { symbol: 'HK.00700' };
   const split = { dir_deci_pub_date: 1395158400, dir_deci_pub_date_str: '2014-03-19', reform_type: 'SPLIT', rate: '1->5',

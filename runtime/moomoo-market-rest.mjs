@@ -1,5 +1,5 @@
 import fieldRegister from 'agentic-gateway/connectors/moomoo-fields.json' with { type: 'json' };
-import { arkTools, rankingTools, regionalIpoTools, researchRestTools, researchTools, referenceDataTools, searchDiscoveryTools, sessionTools } from '../src/moomoo-research-tools.mjs';
+import { arkTools, indicatorTools, rankingTools, regionalIpoTools, researchRestTools, researchTools, referenceDataTools, searchDiscoveryTools, sessionTools } from '../src/moomoo-research-tools.mjs';
 import { buildMoomooSessionArguments, buildMoomooCapitalFlowArguments, describeMoomooCapitalFlow, buildMoomooAnalystConsensusArguments, describeMoomooAnalystConsensus, buildMoomooCorporateActionsArguments, describeMoomooCorporateActions, buildMoomooFinancialsArguments, describeMoomooFinancials, buildMoomooValuationArguments, describeMoomooValuation, buildMoomooCalendarArguments, describeMoomooCalendar, buildMoomooOwnerPlateArguments, describeMoomooOwnerPlate, buildMoomooMarketRequest, projectMoomooMarketResponse, marketRestRoutes } from 'agentic-gateway/connectors/moomoo-market-rest';
 import { buildMoomooReferenceDataArguments, buildMoomooReferenceDataRequest, describeMoomooReferenceData, projectMoomooReferenceDataResponse, referenceDataRoutes } from 'agentic-gateway/connectors/moomoo-reference-data';
 import { buildMoomooSearchDiscoveryArguments, buildMoomooSearchDiscoveryRequest, describeMoomooSearchDiscovery, projectMoomooSearchDiscoveryResponse, searchDiscoveryRoutes } from 'agentic-gateway/connectors/moomoo-search-discovery';
@@ -8,7 +8,7 @@ import { researchMapping } from './moomoo-research.mjs';
 
 const profile = 'moomoo-market-rest/v1';
 const restOnly = {
-  ...arkTools, ...rankingTools, ...regionalIpoTools, ...researchRestTools,
+  ...arkTools, ...indicatorTools, ...rankingTools, ...regionalIpoTools, ...researchRestTools,
   'read.search-quote': referenceDataTools['read.search-quote'],
   'read.historical-info': referenceDataTools['read.historical-info'],
   'read.search-hot-stocks': searchDiscoveryTools['read.search-hot-stocks'],

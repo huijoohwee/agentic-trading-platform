@@ -98,6 +98,7 @@ export async function verifyRouteViews(page) {
     ['Earnings card', ['read.earnings-card']],
     ['Japan fiscal performance progress and revisions', ['read.jp-performance-progress', 'read.jp-performance-revised']],
     ['Owner plate', ['read.owner-plate']],
+    ['Indicator backtest and polarity', ['read.indicator-backtest', 'read.indicator-polarity']],
     ['Macro indicator directory', ['read.macro', 'read.economic-calendar', 'read.economic-calendar-hot', 'read.economic-calendar-search']],
     ['Historical valuation ratios', ['read.valuation', 'read.plate-stocks']],
   ]) {
@@ -192,6 +193,15 @@ export async function verifyRouteViews(page) {
   await routes.getByRole('searchbox', { name: 'Route or tool', exact: true }).fill('quote_owner_plate');
   await routes.getByRole('cell', { name: 'quote_owner_plate', exact: true }).click();
   await routes.getByText('quote:read · Signed local owner-plate MCP fixture').waitFor();
+  for (const slug of ['indicator-backtest', 'indicator-polarity']) {
+    const rest = 'GET /api/v1.0/quote/{symbol}/' + slug;
+    await routes.getByRole('searchbox', { name: 'Route or tool', exact: true }).fill(slug);
+    await routes.getByRole('cell', { name: rest, exact: true }).click();
+    await routes.getByText('quote:read · Signed local market REST fixture').waitFor();
+    await routeDetail.getByText(slug === 'indicator-backtest'
+      ? 'Input-bound symbol, indicator ID, effective polarity and period; nonnegative occurrence counts; exact decimal percentage text'
+      : 'Input-bound symbol and period; exact decimal score text; millisecond update clock; at most 15 unique indicator items and at most 600 exact decimal values per item', { exact: true }).waitFor();
+  }
   for (const [route, tool, evidence] of [
     ['GET /api/v1.0/quote/valuation/plate-stocks', 'quote_valuation_plate_stock_list', 'Signed local plate-stocks MCP fixture'],
     ['GET /api/v1.0/quote/economic-calendar/hot', 'quote_economic_calendar_hot', 'Signed local economic-calendar-hot MCP fixture'],
