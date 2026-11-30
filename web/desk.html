@@ -25,7 +25,7 @@
     <div><span class="agentic-text-detail">Recent markets</span><div id="watch" class="actions"></div></div>
   </section>
   <nav class="actions sections" aria-label="Desk sections">
-    <a href="#market">Market</a><a href="#portfolio">Portfolio</a><a href="#research">Strategy</a><a href="#historical-research">Historical research</a><a href="#predictions">Predictions</a>
+    <a href="#market">Market</a><a href="#portfolio">Portfolio</a><a href="#playbook">Playbook</a><a href="#research">Strategy</a><a href="#historical-research">Historical research</a><a href="#predictions">Predictions</a>
   </nav>
   <div class="workspace">
     <section id="market" class="agentic-collection-item">
@@ -57,6 +57,24 @@
     <details><summary>Practice funds</summary><form id="funds" class="actions"><label>Add USD<input name="amount" type="number" min=".01" step=".01" required></label>
       <button class="agentic-form-control">Add paper funds</button></form><button class="agentic-form-control" id="reset">Reset practice session…</button></details>
   </section>
+  <details id="playbook" class="agentic-collection-item">
+    <summary>Trading Playbook</summary>
+    <div class="actions">
+      <label>Evidence source<select id="playbook-source" disabled><option value="desk">Desk fixture</option><option value="cloud">Cloud fixture</option><option value="saved">Latest saved local audit</option></select></label>
+      <button id="playbook-reload" class="agentic-form-control" type="button" disabled>Reload evidence</button>
+    </div>
+    <p id="playbook-status" role="status"></p>
+    <div id="playbook-evidence" hidden>
+      <section aria-labelledby="playbook-posture-title"><h3 id="playbook-posture-title">Posture directive</h3><dl class="metrics" id="playbook-posture"></dl></section>
+      <section aria-labelledby="playbook-sectors-title"><h3 id="playbook-sectors-title">Sector strength</h3><p id="playbook-sector-source" class="agentic-text-detail"></p><div id="playbook-sectors"></div></section>
+      <section aria-labelledby="playbook-checks-title"><h3 id="playbook-checks-title">Pre-order checks</h3>
+        <label id="playbook-ticket-choice" hidden>Reviewed ticket<select id="playbook-ticket"></select></label>
+        <p id="playbook-ticket-status" role="status"></p>
+        <dl id="playbook-ticket-source" class="metrics"></dl><div id="playbook-checks"></div>
+      </section>
+      <details><summary>Evidence digests</summary><dl id="playbook-digests"></dl></details>
+    </div>
+  </details>
   <section id="research" class="agentic-collection-item"><h2>Strategy experiment</h2><p>Run a bounded Python strategy over closed candles. Signals stay in this report and on the chart.</p>
     <label for="code">Strategy source</label><div class="editor"><pre id="numbers" aria-hidden="true"></pre><textarea id="code" rows="9" maxlength="8192" spellcheck="false" wrap="off"></textarea></div>
     <div class="actions"><button class="agentic-form-control" id="run">Run experiment</button><button class="agentic-form-control" id="sample">Load crossover example</button></div>

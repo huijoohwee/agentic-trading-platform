@@ -48,6 +48,10 @@ export function auditStore(adapter) {
   return { latest, accept };
 }
 
+export function openLocalAuditStore() {
+  return auditStore(new IndexedDBAdapter({ databaseName: baseId }));
+}
+
 function renderFacts(list, facts) {
   list.replaceChildren(...facts.map(([label, detail]) => {
     const row = document.createElement('div'), name = document.createElement('dt'), result = document.createElement('dd');
@@ -60,7 +64,7 @@ function renderFacts(list, facts) {
 
 export async function mountAudit(panel) {
   const el = id => panel.querySelector('#audit-' + id);
-  const store = auditStore(new IndexedDBAdapter({ databaseName:baseId }));
+  const store = openLocalAuditStore();
   let { revision, pack } = await store.latest();
   async function baseFixture() {
     const response = await fetch('./src/audit-fixture.json');
