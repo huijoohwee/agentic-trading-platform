@@ -32,7 +32,7 @@
     "quote:moomoo": "node scripts/moomoo-quote.mjs"
   },
   "devDependencies": {
-    "agentic-os": "https://codeload.github.com/huijoohwee/agentic-os/tar.gz/ca562fc198fc31af4b4d12f2704cee144f8294bf",
+    "agentic-os": "https://codeload.github.com/huijoohwee/agentic-os/tar.gz/99f7fe39b17915f56e9a191a8edec514a2c8fd5c",
     "esbuild": "0.25.12"
   },
   "dependencies": {
