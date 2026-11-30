@@ -1,6 +1,6 @@
 import { publicRoutes } from 'agentic-gateway/connectors/moomoo-coverage';
 import { marketRestRoutes, describeMoomooArk, describeMoomooResearch } from 'agentic-gateway/connectors/moomoo-market-rest';
-import { arkTools, ipoRegions, regionalIpoTools, rankingNames, rankingTools, referenceDataTools, researchRestTools, researchTools, searchDiscoveryTools, sessionTools } from './moomoo-research-tools.mjs';
+import { arkTools, indicatorTools, ipoRegions, regionalIpoTools, rankingNames, rankingTools, referenceDataTools, researchRestTools, researchTools, searchDiscoveryTools, sessionTools } from './moomoo-research-tools.mjs';
 import { captureMapping } from './provider-capture.mjs';
 // Evidence-led moomoo OpenAPI feature-family coverage. Each entry pins the imported documentation
 // source (path + on-disk SHA-256), the listed MCP tool names (see each route for evidence), the proposed semantic read operations, the outbound transport and an honest status.
@@ -79,6 +79,13 @@ export const providerCoverage = Object.freeze([
     [source('api/quote/basic-data/owner-plate.md',
       '2267d66f352c5d4d709e38079e26bafda91d7ed930b038a329ae3250e5554493')],
     'MCP and REST fixtures cover single-symbol sector membership, plate identity and type, optional localized names and empty sector lists.'),
+  family('indicators', 'Indicator backtest and polarity', 'mapped', 'REST',
+    Object.keys(indicatorTools), [],
+    [source('api/quote/basic-data/quote-indicator-backtest.md',
+      '25bbaab6dd614705bcd30c00738c4849b1f6ef01463754b8e700810dd1118cbf'),
+     source('api/quote/basic-data/quote-indicator-polarity.md',
+      '4fd3a689bbbb4d86b9a45804b4c8c8dca65bd99b2f26446d93ab84c67fb25187')],
+    'REST-only signed synthetic fixtures cover input-bound backtest aggregates and nested polarity items with exact decimal text and local bounds; no provider calls or spend.'),
   family('news-research', 'News search and analyst ratings', 'mapped', 'MCP+REST',
     ['read.news', 'read.research', ...Object.keys(researchRestTools)], ['news_search'],
     [source('api/quote/research/research-analyst-ratings.md', '31cf7fb1d42fa1da41dcda3c8bb3b036ac4ec648fd79c7b7a3baf4b31a22ea28'),
@@ -319,6 +326,8 @@ const reviewedRest = new Map([
   ['GET /api/v1.0/quote/{symbol}/history-kline', marketFixture('Exact OHLC, market date and UTC offset when supplied, Unix milliseconds, raw and scaled volume, and backward pagination')],
   ['GET /api/v1.0/quote/{symbol}/cur-kline', marketFixture('Market-local date, OHLC, shares, turnover, percent changes, Unix milliseconds and requested candle settings')],
   ['GET /api/v1.0/quote/{symbol}/owner-plate', marketFixture('Bound symbol with sector names, plate code and plate type; optional simplified and traditional Chinese translations')],
+  ['GET /api/v1.0/quote/{symbol}/indicator-backtest', marketFixture('Input-bound symbol, indicator ID, effective polarity and period; nonnegative occurrence counts; exact decimal percentage text')],
+  ['GET /api/v1.0/quote/{symbol}/indicator-polarity', marketFixture('Input-bound symbol and period; exact decimal score text; millisecond update clock; at most 15 unique indicator items and at most 600 exact decimal values per item')],
   ['GET /api/v1.0/quote/{symbol}/capital-distribution', marketFixture('Native-currency inflow and outflow by trade size, update time in Unix milliseconds')],
   ['GET /api/v1.0/quote/{symbol}/capital-flow/history', marketFixture('Native-currency net flows by period, source ratio when reported and backward cursor in Unix milliseconds')],
   ['GET /api/v1.0/quote/{symbol}/research/analyst-consensus', marketFixture('Reported integer rating scale, ratio and price fields, optional analyst count and seconds-level update clock')],

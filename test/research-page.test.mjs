@@ -44,7 +44,7 @@ function gateway(operation, rows, decimals, metadata = {}) {
       ...(schema.metadata && { metadata: context(schema.metadata) }), ...(schema.summary && { summary: context(schema.summary) }), ...metadata } };
 }
 
-test('every reviewed research mapping has named columns, units and a readable empty result', async () => {
+test('every reviewed research mapping has named columns, units and a readable empty or aggregate result', async () => {
   const operations = [...new Set(['read.calendar', ...Object.keys(researchMapping.operations), ...Object.keys(marketRestSpecs)])].sort();
   assert.deepEqual(Object.keys(researchDisplaySchema).sort(), operations);
   for (const name of operations) {
@@ -53,8 +53,12 @@ test('every reviewed research mapping has named columns, units and a readable em
     const rows = name === 'read.financial-estimates' ? [{ symbol: 'US.AAPL', period_type: 'AUTO', currency: 'USD',
       historical_estimates: [], future_estimates: [] }]
       : name === 'read.earnings-card' ? [{ ...earningsCardFixture(), performance_insights: [], indicators: [] }]
-        : name === 'read.jp-performance-progress' ? [{ ...jpProgressFixture(), sales_items: [],
-          operating_profit_items: [] }] : [];
+        : name === 'read.jp-performance-progress' ? [{ ...jpProgressFixture(), sales_items: [], operating_profit_items: [] }]
+          : name === 'read.indicator-backtest' ? [{ symbol: 'US.AAPL', indicator_id: 1, polarity: 'OVER_SOLD', period: 'DAY_1',
+            occurs_total: 0, occurs_up: 0, occurs_down: 0, probability_up: '0.0000', probability_down: '0.0000',
+            avg_change_pct: '0.0000', max_up_pct: '0.0000', max_down_pct: '0.0000' }]
+            : name === 'read.indicator-polarity' ? [{ symbol: 'US.AAPL', period: 'DAY_1', overall_score: '0.0000',
+              update_time: at, items: [] }] : [];
     const page = await readResearchPage(gateway(name, rows, rows.map(() => ({})), schema.paged
       ? { pagination: { completed: true, next_cursor: null, total: 0, ...(name === 'read.candle-history' && { next_page_token: null, next_time: null }),
           ...(name === 'read.capital-flow-history' && { next_time: null }),

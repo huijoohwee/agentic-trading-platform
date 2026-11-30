@@ -41,6 +41,13 @@ function projectRow(source, schema, precise = {}) {
         check(typeof item === 'string', 'Invalid saved text array item.');
         return item;
       });
+    } else if (schema.decimalArrays?.includes(key)) {
+      check(Array.isArray(value) && value.length <= (schema.decimalArrayLimits?.[key] ?? 600), 'Invalid saved decimal array.');
+      row[key] = value.map(item => {
+        check(typeof item === 'string' && item.length <= 96 && decimal.test(item) && Number.isFinite(Number(item)),
+          'Invalid saved decimal array item.');
+        return item;
+      });
     } else if (Object.hasOwn(precise, key)) {
       const exact = precise[key];
       check(typeof exact === 'string' && exact.length <= 64 && decimal.test(exact) &&
@@ -153,6 +160,46 @@ function validateRevenueBreakdownRow(row, symbol) {
 function savedSymbol(value) {
   check(typeof value === 'string' && value.length <= 32 && /^[A-Z0-9_]+\.[A-Za-z0-9_.-]+$/.test(value),
     'Invalid saved market symbol.');
+}
+const indicatorPeriods = new Set(['DAY_1', 'HOUR_1', 'MINUTE_1']);
+const indicatorPolarities = new Set(['SEVERELY_OVER_BOUGHT', 'OVER_BOUGHT', 'NEUTRAL', 'OVER_SOLD', 'SEVERELY_OVER_SOLD']);
+function validateIndicatorBacktest(rows, symbol) {
+  check(rows.length === 1, 'A saved indicator backtest must contain one aggregate row.');
+  const row = rows[0];
+  savedSymbol(row.symbol);
+  check(row.symbol === (symbol ?? row.symbol), 'A saved indicator backtest has the wrong symbol.');
+  earningsWhole(row.indicator_id, 1, 15, 'Invalid indicator ID.');
+  check(indicatorPeriods.has(row.period), 'Invalid indicator period.');
+  check(indicatorPolarities.has(row.polarity), 'Invalid indicator polarity.');
+  for (const key of ['occurs_total', 'occurs_up', 'occurs_down'])
+    earningsWhole(row[key], 0, Number.MAX_SAFE_INTEGER, 'Invalid indicator occurrence count.');
+  const counted = row.occurs_up + row.occurs_down;
+  check(Number.isSafeInteger(counted) && counted <= row.occurs_total, 'Invalid indicator occurrence total.');
+  for (const key of ['probability_up', 'probability_down'])
+    check(revenueDecimal(row[key]) && Number(row[key]) >= 0 && Number(row[key]) <= 100, 'Invalid indicator probability.');
+  for (const key of ['avg_change_pct', 'max_up_pct', 'max_down_pct'])
+    check(revenueDecimal(row[key]), 'Invalid indicator percentage.');
+}
+function validateIndicatorPolarity(rows, symbol) {
+  check(rows.length === 1, 'A saved indicator polarity must contain one aggregate row.');
+  const row = rows[0];
+  savedSymbol(row.symbol);
+  check(row.symbol === (symbol ?? row.symbol), 'A saved indicator polarity has the wrong symbol.');
+  check(indicatorPeriods.has(row.period), 'Invalid indicator period.');
+  check(revenueDecimal(row.overall_score), 'Invalid indicator score.');
+  earningsWhole(row.update_time, 0, 8.64e15, 'Invalid indicator update clock.');
+  check(Array.isArray(row.items) && row.items.length <= 15, 'Invalid indicator items.');
+  const ids = row.items.map(item => item?.indicator_id);
+  check(new Set(ids).size === ids.length, 'Duplicate indicator ID.');
+  for (const item of row.items) {
+    check(object(item), 'Invalid indicator item.');
+    earningsWhole(item.indicator_id, 1, 15, 'Invalid indicator ID.');
+    check(typeof item.indicator_name === 'string' && item.indicator_name.length > 0 && item.indicator_name.length <= 256,
+      'Invalid indicator name.');
+    check(indicatorPolarities.has(item.polarity), 'Invalid indicator polarity.');
+    check(Array.isArray(item.values) && item.values.length <= 600 && item.values.every(revenueDecimal),
+      'Invalid indicator values.');
+  }
 }
 function exactIdentifier(value) {
   check(typeof value === 'string' && /^\d{1,96}$/.test(value), 'Invalid saved exact identifier.');
@@ -562,7 +609,8 @@ export async function readResearchPage(file) {
   const marketSymbol = data.market?.symbol;
   check(marketSymbol == null || typeof marketSymbol === 'string' && marketSymbol.length <= 128);
   const rows = data.rows.map((row, i) => projectRow(row, schema, data.decimals?.[i]));
-  const symbol = operation === 'read.historical-info' ? marketSymbol ?? rows[0]?.symbol : marketSymbol;
+  const symbol = ['read.historical-info', 'read.indicator-backtest', 'read.indicator-polarity'].includes(operation)
+    ? marketSymbol ?? rows[0]?.symbol : marketSymbol;
   check(symbol == null || typeof symbol === 'string' && symbol.length <= 128);
   if (operation === 'read.search-quote') validateSearchQuote(rows);
   if (operation === 'read.community-search') validateCommunitySearch(rows);
@@ -577,6 +625,8 @@ export async function readResearchPage(file) {
   if (operation === 'read.revenue-breakdown') rows.forEach(row => validateRevenueBreakdownRow(row, symbol));
   if (operation === 'read.financial-estimates') validateFinancialEstimates(rows, symbol);
   if (operation === 'read.owner-plate') validateOwnerPlate(rows, symbol);
+  if (operation === 'read.indicator-backtest') validateIndicatorBacktest(rows, symbol);
+  if (operation === 'read.indicator-polarity') validateIndicatorPolarity(rows, symbol);
   if (operation === 'read.plate-stocks') validatePlateStocks(rows);
   if (['read.economic-calendar-hot', 'read.economic-calendar-search'].includes(operation)) validateEconomicCalendar(rows);
   if (operation === 'read.earnings-card') validateEarningsCard(rows, symbol);

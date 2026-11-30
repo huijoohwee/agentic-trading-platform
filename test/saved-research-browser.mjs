@@ -231,6 +231,37 @@ export async function verifySavedResearch(page, calendar) {
   await ownerPlateItems.nth(1).click();
   for (const value of [ownerPlateRows[0].plate_tc_name, ownerPlateRows[0].plate_name,
     ownerPlateRows[1].plate_code, ownerPlateRows[1].plate_type]) await view.getByText(value, { exact: true }).waitFor();
+  const backtest = { symbol: 'US.AAPL', indicator_id: 7, polarity: 'OVER_BOUGHT', period: 'MINUTE_1',
+    occurs_total: 12, occurs_up: 8, occurs_down: 4, probability_up: '66.666666666666666667',
+    probability_down: '33.333333333333333333', avg_change_pct: '1.234567890123456789',
+    max_up_pct: '9.876543210987654321', max_down_pct: '-4.321098765432109876' };
+  await select({ status: 'OK', ledger_revision: 2, provenance: { source: 'PROVIDER', provider: 'indicator-fixture', operation: 'read.indicator-backtest' },
+    data: { at: 1800000000000, source: 'AUTHENTICATED_ADAPTER', rows: [backtest], decimals: [{}] } });
+  await view.getByText('Local file · read.indicator-backtest · origin unverified', { exact: true }).waitFor();
+  await view.getByText('Rows 1–1 of 1', { exact: true }).waitFor();
+  await view.locator('summary').filter({ hasText: 'US.AAPL' }).click();
+  for (const value of [backtest.polarity, backtest.period, String(backtest.indicator_id), String(backtest.occurs_total),
+    backtest.probability_up, backtest.probability_down, backtest.avg_change_pct, backtest.max_up_pct, backtest.max_down_pct])
+    await view.getByText(value, { exact: true }).waitFor();
+  const polarity = { symbol: 'US.AAPL', period: 'HOUR_1', overall_score: '-12.34567890123456789', update_time: 1792915200123,
+    items: [
+      { indicator_id: 1, indicator_name: 'RSI', polarity: 'OVER_SOLD', values: ['20.123456789012345678', '30.000000000000000001'] },
+      { indicator_id: 15, indicator_name: 'MACD', polarity: 'NEUTRAL', values: [] },
+    ] };
+  await select({ status: 'OK', ledger_revision: 2, provenance: { source: 'PROVIDER', provider: 'indicator-fixture', operation: 'read.indicator-polarity' },
+    data: { at: 1800000000000, source: 'AUTHENTICATED_ADAPTER', rows: [polarity], decimals: [{}] } });
+  await view.getByText('Local file · read.indicator-polarity · origin unverified', { exact: true }).waitFor();
+  await view.locator('summary').filter({ hasText: 'US.AAPL' }).click();
+  for (const value of [polarity.period, polarity.overall_score, String(polarity.update_time)])
+    await view.getByText(value, { exact: true }).waitFor();
+  const items = view.getByRole('heading', { name: 'Items', exact: true }).locator('..');
+  await items.getByText('Row 1', { exact: true }).click();
+  for (const value of [polarity.items[0].indicator_name, polarity.items[0].polarity, ...polarity.items[0].values])
+    await items.getByText(value, { exact: true }).waitFor();
+  await items.getByText('Row 2', { exact: true }).click();
+  await items.getByText(polarity.items[1].indicator_name, { exact: true }).waitFor();
+  await items.getByText(polarity.items[1].polarity, { exact: true }).waitFor();
+  await items.getByText('No rows on this page', { exact: true }).waitFor();
   const historyBase = { symbol: 'HK.00700', financial_type: 4, is_current: false, pub_trading_day: 1773763200000,
     pub_trading_day_str: '2026-03-18', pub_time: 1773838800, pub_time_str: '2026-03-18 21:00:00', pub_type: 2,
     predict_vola_ratio_newest: '3.3470', predict_vola_ratio_highest: '4.6640', predict_vola_val_newest: '18.4635',

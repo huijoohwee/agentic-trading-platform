@@ -38,6 +38,11 @@ export const searchDiscoveryTools = Object.freeze({
   'read.search-hot-topics': 'quote_search_hot_topics',
 });
 
+export const indicatorTools = Object.freeze({
+  'read.indicator-backtest': 'rest_indicator_backtest',
+  'read.indicator-polarity': 'rest_indicator_polarity',
+});
+
 export const rankingNames = Object.freeze(['top-movers', 'us-pre-market', 'us-after-hours', 'us-overnight',
   'period-change', 'dividend', 'high-dividend-soe', 'earnings-beat', 'short-selling']);
 export const rankingTools = Object.freeze(Object.fromEntries(rankingNames.map(name =>
