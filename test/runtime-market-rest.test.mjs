@@ -224,6 +224,13 @@ test('running gateway signs current and historical market REST reads, replays th
         plate_name: 'Popular Chinese Concept Stocks', plate_sc_name: '热门中概股', plate_tc_name: '熱門中概股', plate_type: 'CONCEPT' },
       { name: '富途控股', plate_code: 'US.LIST2260', plate_name: '资本市场', plate_type: 'INDUSTRY' },
     ] }],
+    ['read.rt-data', { symbol, request_section: 'FULL' }, 'GET', symbol + '/rt-data?request_section=FULL', null,
+      { volume_precision: 3, section_list: [
+        { code: symbol, name: 'TENCENT', sc_name: '腾讯控股', tc_name: '騰訊控股', trade_section: 'MORNING', last_close: '481.600',
+          point_list: [{ time, open: '484.000', high: '484.500', low: '483.750', cur_price: '484.125000000000000001',
+            volume: 1355500, turnover: '656062000.0000' }] },
+        { code: symbol, name: 'TENCENT', trade_section: 'AFTERNOON', last_close: '481.600', point_list: [] },
+      ] }],
     ['read.earnings-card', { symbol, currency_code: 'HKD' }, 'GET',
       symbol + '/financials/earnings-card?currency_code=HKD', null, earningsCardData],
     ['read.jp-performance-progress', { symbol: jpSymbol }, 'GET',
@@ -511,6 +518,16 @@ test('running gateway signs current and historical market REST reads, replays th
     [[symbol, 'US.LIST2517', 'CONCEPT'], [symbol, 'US.LIST2260', 'INDUSTRY']]);
   assert.equal(pages['read.owner-plate'][0].plate_tc_name, '熱門中概股');
   assert.equal(Object.hasOwn(pages['read.owner-plate'][1], 'sc_name'), false);
+  const rtData = pages['read.rt-data'];
+  assert.equal(rtData.length, 2);
+  assert.deepEqual(rtData.map(row => [row.symbol, row.request_section, row.trade_section, row.volume_precision]),
+    [[symbol, 'FULL', 'MORNING', 3], [symbol, 'FULL', 'AFTERNOON', 3]]);
+  assert.equal(rtData[0].last_close, '481.600');
+  assert.equal(rtData[0].sc_name, '腾讯控股');
+  assert.equal(rtData[0].tc_name, '騰訊控股');
+  assert.deepEqual(rtData[0].point_list, [{ time, open: '484.000', high: '484.500', low: '483.750',
+    cur_price: '484.125000000000000001', raw_volume: 1355500, volume: '1355.500', turnover: '656062000.0000' }]);
+  assert.deepEqual(rtData[1].point_list, []);
   const dividend = pages['read.dividend-statistics'][0];
   assert.equal(dividend.dividend_count, 42);
   assert.equal(dividend.dividend_yield_ttm, '1.2345678901234567');
