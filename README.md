@@ -18,6 +18,19 @@ Both pages share a toolbar and base stylesheet. **Open paper trading desk** and 
 
 Open **Private cash-policy audit**, **Decision and execution log**, **Verified rule boundaries**, or **Offline schedule and run receipts** to outline its heading with the shared Design System annotation style. Closing the disclosure clears its outline. The loopback Dev document supports browser annotation overlays online and offline. Packaged builds retain their strict stylesheet policy.
 
+## Review a trading playbook fixture
+
+In **Private cash-policy audit**, choose **Cloud** or **Desk**, select **Load playbook fixture**, then **Import run**. The audit shows the dated profile, QQQ versus its daily 20 EMA, the 11 SPY-relative sector scores, and seven pre-order decisions with reasons. It records maximum shares, filled and working risk, and daily capacity. **Export audit** and **Save witness** retain the evidence for offline restore.
+
+Run the same examples from the terminal.
+
+```sh
+npm run audit:local -- --playbook cloud
+npm run audit:local -- --playbook desk
+```
+
+Both examples use synthetic adjusted-close history and explicit fixture evidence for the directive, setup trigger, calendar, and order reconciliation. The supplied tickets pass at a maximum of 25 cloud shares and 37 desk shares. A cloud buy limit above its recorded trigger yields REVIEW because the reference leaves the no-chasing distance unresolved. These checks run in the synthetic audit before the existing approval record. Adopting a playbook for guarded paper execution requires a separate policy decision.
+
 ## Paper trading desk
 
 From the decision journal, select **Open paper trading desk**. The chart, market replay and calculations run in first-party code. The default venue has 24 synthetic USD instruments and twelve UTC intervals, including 10m and 3h. The selector also discovers markets installed by the local operator. The footer identifies the venue, data time and transport. The order book and tape show depth, spread, bid/ask pressure and aggressor direction where the source supplies them. Historical pools expose closed candles and volume.

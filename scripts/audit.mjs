@@ -13,6 +13,11 @@ if (args.length === 1 && args[0] === '--mock') {
   if (!report.ok) throw Error(report.reason);
   const audit = await auditSnapshot(report.input);
   console.log(JSON.stringify({ manifest:report.manifest, cost:report.cost, witness:audit.witness }, null, 2));
+} else if (args[0] === '--playbook' && args.length === 2) {
+  const { playbookFixture } = await import('../src/playbook-fixture.mjs');
+  const fixture = JSON.parse(await readFile(new URL('../src/audit-fixture.json', import.meta.url)));
+  const input = await playbookFixture(fixture, args[1]);
+  console.log(JSON.stringify(await auditSnapshot(input), null, 2));
 } else if (args[0] === '--restore' && args.length === 3) {
   const restored = await restoreAudit(await jsonFile(args[1]), await jsonFile(args[2]));
   console.log(JSON.stringify({ restored: true, witness: restored.witness }));
@@ -24,4 +29,4 @@ if (args.length === 1 && args[0] === '--mock') {
   const json = JSON.stringify(result, null, 2);
   if (Buffer.byteLength(json) > 500_000) throw Error('Audit output exceeds the portable file budget');
   console.log(json);
-} else throw Error('Usage: npm run audit:local -- [--input FILE | --export [FILE] | --witness [FILE] | --restore ARCHIVE WITNESS]');
+} else throw Error('Usage: npm run audit:local -- [--playbook cloud|desk | --input FILE | --export [FILE] | --witness [FILE] | --restore ARCHIVE WITNESS]');

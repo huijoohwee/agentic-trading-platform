@@ -80,6 +80,7 @@ const only = (value, fields) => value && typeof value === 'object' && !Array.isA
 const ticketFields = ['ticket_id','account_alias','created_utc','symbol_key','side','order_type','qty','limit_price',
   'stop_price','ccy','expiry_utc','rationale','approved_by','approved_utc','approved_key','approval_nonce',
   'submitted_utc','broker_order_id','supersedes','void','release_state'];
+const playbookFields = ['sector','setup','trigger_price','triggered_utc','exit_plan','directive_digest'];
 const sensitive = /-----BEGIN (?:[A-Z]+ )*PRIVATE KEY-----|(?:ghp_|github_pat_|xox[bap]-)[A-Za-z0-9_-]{16,}/;
 
 export async function auditSnapshot(input) {
@@ -88,11 +89,14 @@ export async function auditSnapshot(input) {
       !validText(input.policy?.revision) || !input.fx || typeof input.fx !== 'object' || Array.isArray(input.fx) ||
       !Array.isArray(input.tickets) || input.tickets.length > 2000 ||
       !Array.isArray(input.executions) || input.executions.length > 5000) throw Error('Invalid local audit envelope');
+  const usePlaybook = Object.hasOwn(input, 'playbook');
+  const fields = usePlaybook ? [...ticketFields, ...playbookFields] : ticketFields;
   if (!only(input,['schema','source','run_id','account_alias','evaluated_utc','halt','policy','fx','tickets',
-      'executions','IN_Quotes','IN_Positions','IN_Balance','IN_Orders']) ||
+      'executions','IN_Quotes','IN_Positions','IN_Balance','IN_Orders','playbook']) ||
       !only(input.policy,[...limitKeys,'revision','reconGraceMinutes']) ||
       !Object.entries(input.fx).every(([ccy,rate]) => /^[A-Z]{3}$/.test(ccy) && (rate === null || positive(rate))) ||
-      !input.tickets.every(t => only(t,ticketFields) && Object.values(t).every(v => v === null || ['number','string'].includes(typeof v))) ||
+      !input.tickets.every(t => only(t,fields) && Object.values(t).every(v =>
+        v === null || typeof v === 'string' || typeof v === 'number' && (!usePlaybook || finite(v)))) ||
       sensitive.test(JSON.stringify(input)) || /^\d+$/.test(input.account_alias)) throw Error('Expected alias-only synthetic input fields');
   const rows = readLanding(input);
   const ids = new Set(), bound = new Set();
@@ -131,9 +135,15 @@ export async function auditSnapshot(input) {
   }
   const openTickets = stages.filter(s => ['DRAFT','APPROVED','SUBMITTED','PARTIAL','WORKING'].includes(s.stage)).map(s => s.ticket);
   const totals = portfolio(rows, input.fx, input.evaluated_utc);
-  const decisions = stages.map(({ ticket, match, stage }) => {
+  const playbook = usePlaybook ? await import('./playbook-checks.mjs') : null;
+  const prepared = playbook ? await playbook.preparePlaybook(input.playbook, input, rows, totals) : null;
+  const decisions = [];
+  for (const { ticket, match, stage } of stages) {
     const checks = rules(ticket, input, rows, totals, openTickets);
-    const states = Object.values(checks);
+    const preOrder = prepared && await playbook.preOrderCheck(ticket, input, rows, totals, checks, prepared);
+    const supplemental = preOrder ? Object.entries(preOrder.checks).map(([id, check]) => [id, check.state]) : [];
+    const results = [...Object.entries(checks), ...supplemental];
+    const states = results.map(([, state]) => state);
     const outcome = input.halt === 'HALT' ? 'HALT' : states.includes('FAIL') ? 'FAIL' : states.includes('UNKNOWN') ? 'REVIEW' : 'PASS';
     const flags = [];
     if (ticket.approved_utc && outcome !== 'PASS') flags.push('APPROVED_WITH_FAIL');
@@ -143,11 +153,12 @@ export async function auditSnapshot(input) {
         utcMillis(input.evaluated_utc) - utcMillis(ticket.submitted_utc) > input.policy.reconGraceMinutes * 60_000)
       flags.push('NO_BROKER_EVIDENCE');
     if (ticket.release_state === 'RELEASE_UNKNOWN') flags.push('RELEASE_UNKNOWN');
-    return { id: ticket.ticket_id, checks, outcome, reasonCodes: Object.keys(checks).filter(key => checks[key] !== 'PASS'),
-      match, stage, flags };
-  });
+    decisions.push({ id: ticket.ticket_id, checks, outcome, reasonCodes: results.filter(([, state]) => state !== 'PASS').map(([id]) => id),
+      match, stage, flags, ...(preOrder && { preOrder }) });
+  }
   const sourceDigest = await digest(canonical([input.run_id, input.account_alias, input.IN_Quotes, input.IN_Positions,
-    input.IN_Balance, input.IN_Orders, input.executions, input.policy, input.fx, input.evaluated_utc, input.halt]));
+    input.IN_Balance, input.IN_Orders, input.executions, input.policy, input.fx, input.evaluated_utc, input.halt,
+    ...(usePlaybook ? [input.playbook] : [])]));
   for (const [index, { ticket }] of stages.entries()) {
     if (ticket.approved_utc && (utcMillis(ticket.approved_utc) === null || ticket.approved_utc > input.evaluated_utc ||
         !validText(ticket.approved_by) || !validText(ticket.approval_nonce) ||
@@ -158,11 +169,12 @@ export async function auditSnapshot(input) {
   const events = [];
   for (const decision of decisions) {
     const event = { run: input.run_id, evaluated: input.evaluated_utc, policy: input.policy.revision,
-      evaluator: 'local-audit/1', previous: head, decision };
+      evaluator: usePlaybook ? 'local-audit/1+playbook/v1' : 'local-audit/1', previous: head, decision };
     head = await digest(canonical(event));
     events.push({ ...event, hash: head });
   }
   return { inputDigest, sourceDigest, rowsRejected: rows.invalid, totals, decisions, events, witness: { head, count: events.length },
+    ...(prepared && { playbook: prepared.report }),
     orphanOrders: [...orders.keys()].filter(id => !bound.has(id)), cost: { source: 'offline-fixture', providerCalls: 0, providerFeesUsd: 0, modelTokens: 0 } };
 }
 
