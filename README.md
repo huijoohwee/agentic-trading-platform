@@ -69,6 +69,12 @@ The directory argument retains the heartbeat, exit alerts and watchdog checks in
 
 Before operational use, the owner needs to set the cadence and maximum age for each profile, select the operator and alert channel, and decide how alerts are acknowledged and entries resume. Cloud stock stop alerts still depend on OD-06. These fixture runs use explicit timestamps and local evidence. Protection is absent between checks.
 
+### Rehearse exit escalation
+
+In **Private cash-policy audit**, select **Rehearse exit escalation**, or run `npm run audit:local -- --playbook-pb8`. The report starts from the PB7 Desk stop alert during a stale entry halt and replays independent saved observations through Trading’s existing reconciliation. It covers a working target, an ambiguous or wrong-account cancel, fills during cancel review, a confirmed cancel, and zero, partial or full fills at the first exit-limit check. A full fill stops escalation. An unresolved cancel or working limit requires reconciliation before any replacement.
+
+The observed cancels and fills are synthetic records. The rehearsal makes zero broker calls and places, amends and cancels zero orders. Resting-target placement, cancellation, and an aggressive sell-to-close limit stay blocked on Trading N4b admission, effect-specific recovery proof, a verified simulator alias, a current signed grant, independent paper approval, and provider-enforced $0 proof. The existing guard remains LIMIT-only. OD-10 still needs an owner decision on market fallback after one unfilled check and whether a partial fill counts. Fixture timestamps and prices are illustrative.
+
 ## Paper trading desk
 
 From the decision journal, select **Open paper trading desk**. The chart, market replay and calculations run in first-party code. The default venue has 24 synthetic USD instruments and twelve UTC intervals, including 10m and 3h. The selector also discovers markets installed by the local operator. The footer identifies the venue, data time and transport. The order book and tape show depth, spread, bid/ask pressure and aggressor direction where the source supplies them. Historical pools expose closed candles and volume.

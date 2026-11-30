@@ -5,7 +5,12 @@ import { auditSnapshot, restoreAudit } from '../src/local-audit.mjs';
 
 const jsonFile = async path => JSON.parse(await boundedText(path, 499_999));
 const args = process.argv.slice(2);
-if (args[0] === '--playbook-pb7' && (args.length === 2 || args.length === 3)) {
+if (args[0] === '--playbook-pb8' && args.length === 1) {
+  const { exitEscalationFixtureReport } = await import('../src/exit-escalation-fixtures.mjs');
+  const fixture = JSON.parse(await readFile(new URL('../src/audit-fixture.json', import.meta.url)));
+  const report = await exitEscalationFixtureReport(fixture);
+  console.log(JSON.stringify(report, null, 2));
+} else if (args[0] === '--playbook-pb7' && (args.length === 2 || args.length === 3)) {
   const { monitoringFixtureInputs, playbookMonitoringFixture } = await import('../src/playbook-monitoring-fixture.mjs');
   const fixture = JSON.parse(await readFile(new URL('../src/audit-fixture.json', import.meta.url)));
   let audit;
@@ -77,4 +82,4 @@ if (args[0] === '--playbook-pb7' && (args.length === 2 || args.length === 3)) {
   const json = JSON.stringify(result, null, 2);
   if (Buffer.byteLength(json) > 500_000) throw Error('Audit output exceeds the portable file budget');
   console.log(json);
-} else throw Error('Usage: npm run audit:local -- [--playbook cloud|desk | --playbook-pb5 cloud|desk [PRIVATE_DIRECTORY] | --playbook-pb6 [FILE] | --playbook-pb7 fresh|stale [PRIVATE_DIRECTORY] | --input FILE | --export [FILE] | --witness [FILE] | --restore ARCHIVE WITNESS]');
+} else throw Error('Usage: npm run audit:local -- [--playbook cloud|desk | --playbook-pb5 cloud|desk [PRIVATE_DIRECTORY] | --playbook-pb6 [FILE] | --playbook-pb7 fresh|stale [PRIVATE_DIRECTORY] | --playbook-pb8 | --input FILE | --export [FILE] | --witness [FILE] | --restore ARCHIVE WITNESS]');
