@@ -304,6 +304,30 @@ export async function verifySavedResearch(page, calendar) {
     await view.getByText(exact, { exact: true }).waitFor();
     await view.getByText('next/2', { exact: true }).waitFor();
   }
+  const plate = { symbol: 'HK.02318', name: 'Ping An', sc_name: '中国平安', tc_name: '中國平安',
+    valuation_val: '9007199254740993.1000', forward_value: '5.792',
+    valuation_percentile: '18.8452285', market_cap: '9007199254740993.1000' };
+  await select({ status: 'OK', ledger_revision: 2,
+    provenance: { source: 'PROVIDER', provider: 'plate-fixture', operation: 'read.plate-stocks' },
+    data: { at: 1800000000000, source: 'AUTHENTICATED_ADAPTER', rows: [plate], decimals: [{}],
+      pagination: { completed: false, next_cursor: '2', next_page_token: '2', total: 19 } } });
+  await view.locator('summary').filter({ hasText: plate.symbol }).click();
+  for (const value of [plate.sc_name, plate.tc_name, plate.valuation_val, plate.forward_value,
+    plate.valuation_percentile, plate.market_cap, '2', '19'])
+    await view.getByText(value, { exact: true }).first().waitFor();
+  for (const operation of ['read.economic-calendar-hot', 'read.economic-calendar-search']) {
+    const event = { event_text: 'US CPI', previous: '0.1000%', predictive: '0.2000%', announce: '0.3000%',
+      currency: 'USD', unit: '%', detail_url: '', star: 5, event_time: 1781784000,
+      country: 1, unique_id: 9007199254740991 };
+    await select({ status: 'OK', ledger_revision: 2,
+      provenance: { source: 'PROVIDER', provider: 'economic-fixture', operation },
+      data: { at: 1800000000000, source: 'AUTHENTICATED_ADAPTER', rows: [event], decimals: [{}],
+        pagination: { completed: false, next_cursor: 'next/3', next_page_token: 'next/3' } } });
+    await view.locator('summary').filter({ hasText: 'Row 1' }).click();
+    for (const value of [event.previous, event.predictive, event.announce, event.currency,
+      event.unit, '5', '1781784000', '1', '9007199254740991', 'next/3'])
+      await view.getByText(value, { exact: true }).first().waitFor();
+  }
   await select({ ...calendar, eps_actual: 0 });
   await view.getByText(/calendar fixture checksum does not match/).waitFor();
   assert.equal(await view.getByText('9007199254740993', { exact: true }).count(), 0);

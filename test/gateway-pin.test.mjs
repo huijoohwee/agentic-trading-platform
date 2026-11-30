@@ -14,9 +14,9 @@ const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 // Reviewed pin of the exact Gateway tree Trading consumes (E-57). npm seals the tarball with the lock
 // integrity; the file digests protect the installed manifest, connector and profile bytes against an
 // edited fixture, a forked revision or a local override. No network and no provider call here.
-const REVISION = '0e915302ffc368d9826dd89c9fe0a68bbe582b12';
+const REVISION = 'e20105ee7fb501526298409f43a0cff020872c2b';
 const DEP_URL = 'https://codeload.github.com/huijoohwee/agentic-gateway/tar.gz/' + REVISION;
-const LOCK_INTEGRITY = 'sha512-4opGNLm0Ex30uWdgUTh2rXNgzGmtWr9MDqoddGeuf4oRnQGre9QJzuHVWbFXFhHjZuNOoyWiC96lyGPtrtiubQ==';
+const LOCK_INTEGRITY = 'sha512-/tzIyft6knz+9g0JipP6QzNfCPxz3DGAU7N8lHe3zr+7BAjz9A18UaUrokT92rymp58okHNhsoO6tK0nrP16Pg==';
 const INSTALLED_VERSION = '0.1.0';
 const INSTALLED_DIGESTS = {
   'transfer/record-export.mjs': '79e108308b536935f48277d956a25a76d0fa9c3fe0a90e2b63cb3645a121c5b8',
@@ -33,9 +33,10 @@ const INSTALLED_DIGESTS = {
   'connectors/moomoo-capital-flow.mjs': '483823f544d7cab2b4057fe07539b775e5af2e1987c1d323b1fd87b198c1628c',
   'connectors/moomoo-coverage.mjs': '16c0da4603e2b169979a796ce924a6d96ee8a895cd3f7e2dcaeef07fc7f6551c',
   'connectors/moomoo-rank.mjs': 'df8ceb300faf0624332de33d2efeeaf06db0bb0f949fb145cc7bd8c127985375',
-  'connectors/moomoo-calendar.mjs': '5b107f499457cc2cb308e8efa18783eb309a98cf5c4c9630b087d6bb3841858f',
+  'connectors/moomoo-calendar.mjs': 'beacefcfdaa850d565001a787ee5222be556f1b2248c8af150723312c3ea7c0f',
   'connectors/moomoo-ipo.mjs': 'fb026793c3aff46d76784ec1f50bc992539babdb0af3b94662c1cd5c0bde29d6',
-  'connectors/moomoo-market-rest.mjs': '4e24606ae1914ff066f9e53696795f3bc00f5aaf4020ca48d3a49bddf50449b7',
+  'connectors/moomoo-market-rest.mjs': 'd45843f34ec391409e5e9e0187f048cfafd2af2c3595c4df6685c0f6fe4d35dc',
+  'connectors/moomoo-valuation.mjs': '2420c013a425b2f8a4318fc74fbef2883c086d5ed44e169ff676db0be55e4539',
   'connectors/moomoo-analyst-consensus.mjs': 'cba686669993efd8320976e1fdf784939fc8397dbb1cb02740701efbdde02b06',
   'connectors/moomoo-corporate-actions.mjs': 'ece429e27d338a997de40bbc37a3b161b1ec7ec36ef11cb7ff8fdabff96d56d0',
   'connectors/moomoo-financials.mjs': 'e65a5a7e8974aaf3f76c25dd36046610eef789b76ff65d31adddd5811f856ec9',

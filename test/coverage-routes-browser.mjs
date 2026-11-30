@@ -98,6 +98,8 @@ export async function verifyRouteViews(page) {
     ['Earnings card', ['read.earnings-card']],
     ['Japan fiscal performance progress and revisions', ['read.jp-performance-progress', 'read.jp-performance-revised']],
     ['Owner plate', ['read.owner-plate']],
+    ['Macro indicator directory', ['read.macro', 'read.economic-calendar', 'read.economic-calendar-hot', 'read.economic-calendar-search']],
+    ['Historical valuation ratios', ['read.valuation', 'read.plate-stocks']],
   ]) {
     await familySearch.fill(name);
     await family.getByText('1 matching family', { exact: true }).waitFor();
@@ -187,6 +189,18 @@ export async function verifyRouteViews(page) {
   await routes.getByRole('searchbox', { name: 'Route or tool', exact: true }).fill('owner-plate');
   await routes.getByRole('cell', { name: 'GET /api/v1.0/quote/{symbol}/owner-plate', exact: true }).click();
   await routes.getByText('quote:read · Signed local market REST fixture').waitFor();
+  for (const [route, tool, evidence] of [
+    ['GET /api/v1.0/quote/valuation/plate-stocks', 'quote_valuation_plate_stock_list', 'Signed local plate-stocks MCP fixture'],
+    ['GET /api/v1.0/quote/economic-calendar/hot', 'quote_economic_calendar_hot', 'Signed local economic-calendar-hot MCP fixture'],
+    ['GET /api/v1.0/quote/economic-calendar/search', 'quote_economic_calendar_search', 'Signed local economic-calendar-search MCP fixture'],
+  ]) {
+    await routes.getByRole('searchbox', { name: 'Route or tool', exact: true }).fill(route);
+    await routes.getByRole('cell', { name: route, exact: true }).click();
+    await routes.getByText('quote:read · Signed local market REST fixture').waitFor();
+    await routes.getByRole('searchbox', { name: 'Route or tool', exact: true }).fill(tool);
+    await routes.getByRole('cell', { name: tool, exact: true }).click();
+    await routes.getByText('quote:read · ' + evidence).waitFor();
+  }
   await routes.getByRole('searchbox', { name: 'Route or tool', exact: true }).fill('news_search');
   await routes.getByRole('cell', { name: 'news_search', exact: true }).click();
   await routes.getByText('review news access · Signed local MCP research fixture').waitFor();

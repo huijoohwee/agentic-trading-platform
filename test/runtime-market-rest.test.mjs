@@ -238,6 +238,20 @@ test('running gateway signs current and historical market REST reads, replays th
       'economic-calendar/list?begin_date=2026-06-03&star=3&page_size=1', null,
       { items: [{ article_id: '1000200030004000', item_type: 'ECONOMIC_DATA', title: 'Release', timestamp: Math.floor(time / 1000),
         country: 'US', star: 3, previous: '0.1200%', actual: '' }] }],
+    ['read.economic-calendar-hot', { limit: 2, next_key: 'next/+2', date: '20260603', timezone: 'Asia/Shanghai' }, 'GET',
+      'economic-calendar/hot?limit=2&next_key=next%2F%2B2&date=20260603&timezone=Asia%2FShanghai', null,
+      [{ event_text: 'CPI year over year', previous: '0.1200%', predictive: '0.1300%', announce: '0.1250%', star: 3,
+        event_time: Math.floor(time / 1000), country: 1, currency: 'USD', unit: '%', unique_id: 123456789,
+        detail_url: 'https://example.com/events/123456789' }]],
+    ['read.economic-calendar-search', { keyword: 'CPI inflation', search_type: 2, limit: 2, next_key: 'next/+2', time_order_type: 1 }, 'GET',
+      'economic-calendar/search?keyword=CPI+inflation&search_type=2&limit=2&next_key=next%2F%2B2&time_order_type=1', null,
+      [{ event_text: 'CPI year over year', previous: '0.1200%', predictive: '0.1300%', announce: '0.1250%', star: 3,
+        event_time: Math.floor(time / 1000), country: 1, currency: 'USD', unit: '%', unique_id: 123456789,
+        detail_url: 'https://example.com/events/123456789' }]],
+    ['read.plate-stocks', { symbol: 'HK.LIST2517', valuation_type: 2, next_key: '1', limit: 2, sort_type: 'desc', sort_id: 'valuation' }, 'GET',
+      'valuation/plate-stocks?symbol=HK.LIST2517&valuation_type=2&next_key=1&limit=2&sort_type=desc&sort_id=valuation', null,
+      { stock_list: [{ symbol, name: 'Tencent', sc_name: '腾讯控股', tc_name: '騰訊控股', valuation_val: '9007199254740993.1000',
+        forward_value: '-2.5000e-03', valuation_percentile: '12.345678901234567', market_cap: '987654321.0000' }] }],
     ['read.capital-distribution', { symbol }, 'GET', symbol + '/capital-distribution', null, { ...distribution, update_time: time }],
     ['read.capital-flow-history', { symbol, period_type: 'WEEK', count: 2, next_time: time }, 'GET',
       symbol + '/capital-flow/history?period_type=WEEK&count=2&next_time=' + time, null,
@@ -321,6 +335,9 @@ test('running gateway signs current and historical market REST reads, replays th
     calls.push({ url, method: options.method, body: options.body && JSON.parse(options.body), token: options.headers.Authorization, redirect: options.redirect });
     let wire = JSON.stringify({ ret_code: 0, data: entry?.[5], ...((entry?.[0].startsWith('read.rank-') || Object.hasOwn(arkTools, entry?.[0]) || ['read.dividend-calendar', 'read.economic-calendar'].includes(entry?.[0])) &&
       { pagination: { total: 2, completed: false, page_flag: Object.hasOwn(arkTools, entry?.[0]) ? 'next/2' : 'next/2' } }), ...(entry?.[0] === 'read.capital-flow-history' && { pagination: { has_more: true } }), ...(entry?.[0] === history && { pagination: { has_more: true, next_page_token: token } }) }).replace(/"(764705696406055802[23]|-?9007199254740993\.1000)"/g, '$1');
+    if (['read.plate-stocks', 'read.economic-calendar-hot', 'read.economic-calendar-search'].includes(entry?.[0]))
+      wire = wire.replace(/\}$/, ',"pagination":' + JSON.stringify({ ...(entry[0] === 'read.plate-stocks' && { total: 100 }),
+        has_more: true, next_key: entry[0] === 'read.plate-stocks' ? '2' : 'next/3' }) + '}');
     if (entry?.[0] === 'read.earnings-card') wire = wire
       .replace('"actual_yoy":12.345678901234567', '"actual_yoy":9007199254740993.1000')
       .replace('"predict_yoy":10.25', '"predict_yoy":-1.2500e-03')
@@ -436,6 +453,20 @@ test('running gateway signs current and historical market REST reads, replays th
       assert.deepEqual(display.summary, { overview_recent_period_count: 2,
         overview_avg_earnings_day_change_pct: '-2.5000e-03' });
       assert.equal(display.pagination, null);
+    }
+    if (op === 'read.plate-stocks') {
+      assert.deepEqual(display.pagination, { completed: false, cursor: '2', total: 100 });
+      assert.equal(display.rows[0].valuation_val, '9007199254740993.1000');
+      assert.equal(display.rows[0].valuation_percentile, '12.345678901234567');
+      assert.equal(display.rows[0].forward_value, '-2.5000e-03');
+      assert.equal(display.rows[0].sc_name, '腾讯控股');
+    }
+    if (['read.economic-calendar-hot', 'read.economic-calendar-search'].includes(op)) {
+      assert.deepEqual(display.pagination, { completed: false, cursor: 'next/3', total: null });
+      assert.equal(display.rows[0].event_text, 'CPI year over year');
+      assert.equal(display.rows[0].event_time, Math.floor(time / 1000));
+      assert.equal(display.rows[0].previous, '0.1200%');
+      assert.equal(display.rows[0].unique_id, 123456789);
     }
     if (op === 'read.capital-flow-history') {
       assert.deepEqual(display.pagination, { completed: false, cursor: String(flowTime), total: null, nextTime: flowTime });

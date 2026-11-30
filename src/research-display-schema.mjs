@@ -1,6 +1,6 @@
 import { researchMapping } from '../runtime/moomoo-research.mjs';
 import { marketRestSpecs } from '../runtime/moomoo-market-rest.mjs';
-import { describeMoomooArk, describeMoomooIpo, describeMoomooOwnerPlate, describeMoomooRanking, describeMoomooResearch } from 'agentic-gateway/connectors/moomoo-market-rest';
+import { describeMoomooArk, describeMoomooIpo, describeMoomooOwnerPlate, describeMoomooRanking, describeMoomooResearch, describeMoomooValuation, describeMoomooCalendar } from 'agentic-gateway/connectors/moomoo-market-rest';
 import { arkTools, rankingTools, regionalIpoTools, researchRestTools } from './moomoo-research-tools.mjs';
 import { researchRouteUnits } from './provider-coverage.mjs';
 
@@ -35,6 +35,14 @@ function researchRestColumns(tool) {
     ...(spec.decimal_text?.length && { decimalText: spec.decimal_text }),
     ...(spec.pagination && { paged: true, cursorLimit: spec.cursor_limit,
       optionalTotal: spec.optional_total !== false }) };
+}
+function gatewayPagedColumns(spec) {
+  return { columns: Object.keys(spec.fields).filter(name => !spec.optional?.includes(name)), ...(spec.optional && { optional: spec.optional }),
+    ...(spec.text && { text: spec.text }),
+    ...(spec.integers && { integers: spec.integers }),
+    ...(spec.decimal_text && { decimalText: spec.decimal_text }),
+    rowLimit: spec.params[spec.row_limit.input].integer[1], paged: true,
+    cursorLimit: spec.cursor_limit, optionalTotal: true };
 }
 function ownerPlateColumns() {
   const spec = describeMoomooOwnerPlate();
@@ -113,6 +121,9 @@ const marketColumns = {
     optional: ['previous', 'consensus', 'actual', 'detail_url', 'is_focus'],
     text: ['article_id', 'title', 'country', 'previous', 'consensus', 'actual', 'detail_url'],
     integers: ['timestamp', 'star'], booleans: ['is_focus'], paged: true, rowLimit: 100 },
+  'read.economic-calendar-hot': gatewayPagedColumns(describeMoomooCalendar('quote_economic_calendar_hot')),
+  'read.economic-calendar-search': gatewayPagedColumns(describeMoomooCalendar('quote_economic_calendar_search')),
+  'read.plate-stocks': gatewayPagedColumns(describeMoomooValuation('quote_valuation_plate_stock_list')),
   'read.capital-distribution': { columns: ['symbol', 'update_time', ...distributionAmounts], rowLimit: 1,
     text: ['symbol'], integers: ['update_time'], decimalText: distributionAmounts },
   'read.capital-flow-history': { columns: ['symbol', 'period_type', 'capital_flow_item_time', ...flowAmounts],
