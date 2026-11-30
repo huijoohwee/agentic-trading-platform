@@ -74,11 +74,11 @@ export const providerCoverage = Object.freeze([
     [source('api/quote/industry/heatmap.md', 'a636ade5e00f7018f4cb7461b1bd82e607119f3714483eff68476bb8665a0297'),
      source('api/quote/industry/industrial-chain-list.md', 'b446c6175a9198f884c20864327a1f300307ea460c516767dc68449befea20c5')],
     'MCP and REST sector-list fixtures preserve sector codes, IDs and names. The imported heatmap and industrial-chain documents cover related routes.'),
-  family('owner-plate', 'Owner plate', 'mapped', 'REST',
-    ['read.owner-plate'], [],
+  family('owner-plate', 'Owner plate', 'mapped', 'MCP+REST',
+    ['read.owner-plate'], ['quote_owner_plate'],
     [source('api/quote/basic-data/owner-plate.md',
       '2267d66f352c5d4d709e38079e26bafda91d7ed930b038a329ae3250e5554493')],
-    'REST-only Trading mapping; upstream MCP remains a candidate.'),
+    'MCP and REST fixtures cover single-symbol sector membership, plate identity and type, optional localized names and empty sector lists.'),
   family('news-research', 'News search and analyst ratings', 'mapped', 'MCP+REST',
     ['read.news', 'read.research', ...Object.keys(researchRestTools)], ['news_search'],
     [source('api/quote/research/research-analyst-ratings.md', '31cf7fb1d42fa1da41dcda3c8bb3b036ac4ec648fd79c7b7a3baf4b31a22ea28'),
@@ -277,6 +277,8 @@ const referenceMcpNames = new Set(['quote_stock_basicinfo']);
 const referenceMcpEvidence = Object.freeze({ quote_stock_basicinfo: 'Signed local stock-basicinfo MCP fixture' });
 const searchDiscoveryMcpNames = new Set(['quote_community_search']);
 const searchDiscoveryMcpEvidence = Object.freeze({ quote_community_search: 'Signed local community-search MCP fixture' });
+const ownerPlateMcpNames = new Set(['quote_owner_plate']);
+const ownerPlateMcpEvidence = Object.freeze({ quote_owner_plate: 'Signed local owner-plate MCP fixture' });
 const valuationCalendarMcpEvidence = Object.freeze({
   quote_valuation_plate_stock_list: 'Signed local plate-stocks MCP fixture',
   quote_economic_calendar_hot: 'Signed local economic-calendar-hot MCP fixture',
@@ -433,6 +435,7 @@ function disposition(methodPath, topic, name) {
   if (name === 'quote_stock_screen' && methodPath === screenPath) return ['mapped', 'quote:read', stockScreenEvidence.evidence];
   if (referenceMcpNames.has(name) && reviewedRest.has(methodPath)) return ['mapped', 'quote:read', referenceMcpEvidence[name]];
   if (searchDiscoveryMcpNames.has(name) && reviewedRest.has(methodPath)) return ['mapped', 'quote:read', searchDiscoveryMcpEvidence[name]];
+  if (ownerPlateMcpNames.has(name) && reviewedRest.has(methodPath)) return ['mapped', 'quote:read', ownerPlateMcpEvidence[name]];
   if (sessionMcpNames.has(name) && reviewedRest.has(methodPath)) return ['mapped', 'quote:read', 'Signed local session MCP fixture'];
   if (capitalMcpNames.has(name) && reviewedRest.has(methodPath)) return ['mapped', 'quote:read', 'Signed local capital MCP fixture'];
   if (consensusMcpNames.has(name) && reviewedRest.has(methodPath)) return ['mapped', 'quote:read', 'Signed local analyst-consensus MCP fixture'];
@@ -464,7 +467,7 @@ export function routeInventory(catalog) {
     const methodPath = name ? sources[0].http : label;
     const [status, scope, evidence] = disposition(methodPath, transport === 'Push' ? label : null, name);
     const units = transport === 'REST' ? (reviewedRest.get(methodPath) ?? simulationRoutes.get(methodPath))?.units
-      : name === 'quote_stock_screen' ? stockScreenEvidence.units : (researchMcpNames.has(name) || sessionMcpNames.has(name) || referenceMcpNames.has(name) || searchDiscoveryMcpNames.has(name) || capitalMcpNames.has(name) || consensusMcpNames.has(name) || corporateMcpNames.has(name) || financialMcpNames.has(name) || valuationMcpNames.has(name) || calendarMcpNames.has(name)) ? reviewedRest.get(methodPath)?.units : undefined;
+      : name === 'quote_stock_screen' ? stockScreenEvidence.units : (researchMcpNames.has(name) || sessionMcpNames.has(name) || referenceMcpNames.has(name) || searchDiscoveryMcpNames.has(name) || ownerPlateMcpNames.has(name) || capitalMcpNames.has(name) || consensusMcpNames.has(name) || corporateMcpNames.has(name) || financialMcpNames.has(name) || valuationMcpNames.has(name) || calendarMcpNames.has(name)) ? reviewedRest.get(methodPath)?.units : undefined;
     return { ...route, status, scope, evidence, units: units ?? 'See source field definitions' };
   });
 }

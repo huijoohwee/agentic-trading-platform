@@ -1,6 +1,6 @@
 import fieldRegister from 'agentic-gateway/connectors/moomoo-fields.json' with { type: 'json' };
 import { arkTools, rankingTools, regionalIpoTools, researchRestTools, researchTools, referenceDataTools, searchDiscoveryTools, sessionTools } from '../src/moomoo-research-tools.mjs';
-import { buildMoomooSessionArguments, buildMoomooCapitalFlowArguments, describeMoomooCapitalFlow, buildMoomooAnalystConsensusArguments, describeMoomooAnalystConsensus, buildMoomooCorporateActionsArguments, describeMoomooCorporateActions, buildMoomooFinancialsArguments, describeMoomooFinancials, buildMoomooValuationArguments, describeMoomooValuation, buildMoomooCalendarArguments, describeMoomooCalendar, buildMoomooMarketRequest, projectMoomooMarketResponse, marketRestRoutes } from 'agentic-gateway/connectors/moomoo-market-rest';
+import { buildMoomooSessionArguments, buildMoomooCapitalFlowArguments, describeMoomooCapitalFlow, buildMoomooAnalystConsensusArguments, describeMoomooAnalystConsensus, buildMoomooCorporateActionsArguments, describeMoomooCorporateActions, buildMoomooFinancialsArguments, describeMoomooFinancials, buildMoomooValuationArguments, describeMoomooValuation, buildMoomooCalendarArguments, describeMoomooCalendar, buildMoomooOwnerPlateArguments, describeMoomooOwnerPlate, buildMoomooMarketRequest, projectMoomooMarketResponse, marketRestRoutes } from 'agentic-gateway/connectors/moomoo-market-rest';
 import { buildMoomooReferenceDataArguments, buildMoomooReferenceDataRequest, describeMoomooReferenceData, projectMoomooReferenceDataResponse, referenceDataRoutes } from 'agentic-gateway/connectors/moomoo-reference-data';
 import { buildMoomooSearchDiscoveryArguments, buildMoomooSearchDiscoveryRequest, describeMoomooSearchDiscovery, projectMoomooSearchDiscoveryResponse, searchDiscoveryRoutes } from 'agentic-gateway/connectors/moomoo-search-discovery';
 import { requireThat, sha } from './core.mjs';
@@ -18,7 +18,6 @@ const restOnly = {
   'read.dividend-statistics': 'quote_corporate_actions_dividend_statistics',
   'read.economic-calendar': 'rest_economic_calendar_list',
   'read.financial-estimates': 'quote_financials_estimate',
-  'read.owner-plate': 'quote_owner_plate',
   'read.earnings-card': 'quote_financials_earnings_card',
   'read.jp-performance-progress': 'quote_financials_jp_performance_progress',
   'read.jp-performance-revised': 'quote_financials_jp_performance_revised',
@@ -38,6 +37,7 @@ export const marketRestSpecs = Object.fromEntries(Object.entries({
   'read.economic-calendar-hot': 'quote_economic_calendar_hot',
   'read.economic-calendar-search': 'quote_economic_calendar_search',
   'read.analyst-consensus': 'quote_research_analyst_consensus',
+  'read.owner-plate': 'quote_owner_plate',
   'read.stock-splits': 'quote_corporate_actions_stock_splits',
   'read.stock-buybacks': 'quote_corporate_actions_buybacks',
   'read.revenue-breakdown': 'quote_financials_revenue_breakdown',
@@ -106,6 +106,23 @@ export function consensusMcpArguments(spec, inputs, allowed) {
   const { grant, ...parameters } = inputs;
   requireThat(allowed.name === spec.tool && allowed.inputs_digest === sha(parameters), 'SCOPE_DENIED');
   return buildMoomooAnalystConsensusArguments(spec.tool, parameters);
+}
+
+const ownerPlateMcpProfile = 'moomoo-owner-plate-mcp/v1';
+const ownerPlateMcpTools = Object.freeze({ 'read.owner-plate': 'quote_owner_plate' });
+export const ownerPlateMcpSpecs = Object.fromEntries(Object.entries(ownerPlateMcpTools).map(([op, tool]) => [op,
+  { profile: ownerPlateMcpProfile, tool, rows_path: [], pin_inputs: true, projection_digest: sha(describeMoomooOwnerPlate()) }]));
+export const ownerPlateMcpMapping = { protocol: '2025-11-25', operations: ownerPlateMcpSpecs };
+export function isOwnerPlateMcp(operation, spec) {
+  return Object.hasOwn(ownerPlateMcpTools, operation) || Object.values(ownerPlateMcpTools).includes(spec.tool) || spec.profile === ownerPlateMcpProfile;
+}
+export function verifyOwnerPlateMcp(operation, spec) {
+  requireThat(Object.hasOwn(ownerPlateMcpSpecs, operation) && sha(ownerPlateMcpSpecs[operation]) === sha(spec), 'INVALID_MAPPING');
+}
+export function ownerPlateMcpArguments(spec, inputs, allowed) {
+  const { grant, ...parameters } = inputs;
+  requireThat(allowed.name === spec.tool && allowed.inputs_digest === sha(parameters), 'SCOPE_DENIED');
+  return buildMoomooOwnerPlateArguments(spec.tool, parameters);
 }
 
 const corporateProfile = 'moomoo-corporate-actions-mcp/v1';

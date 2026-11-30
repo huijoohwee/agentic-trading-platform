@@ -14,9 +14,9 @@ const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 // Reviewed pin of the exact Gateway tree Trading consumes (E-57). npm seals the tarball with the lock
 // integrity; the file digests protect the installed manifest, connector and profile bytes against an
 // edited fixture, a forked revision or a local override. No network and no provider call here.
-const REVISION = '3e8e5b078b0b6fd646eb3c911e979f4240f6226a';
+const REVISION = '94587c3aae0db789b8f5c4bbde2769856a825a98';
 const DEP_URL = 'https://codeload.github.com/huijoohwee/agentic-gateway/tar.gz/' + REVISION;
-const LOCK_INTEGRITY = 'sha512-+PpO8n67rdApclKW06pCoDuN00d9ykocCPT8KG0GCGBVKAdaIL9S4QyKW1QbtvTW4VBy682p2xZ+g+7bHFQiSw==';
+const LOCK_INTEGRITY = 'sha512-ahBIiQKEHjBGZ1tNWFR++w9JVv2OUpQPTeQpcgRPe2t53VaCeoq2F1wTJAjhLGr9qikavLmYUB8RgRjunJhfpg==';
 const INSTALLED_VERSION = '0.1.0';
 const INSTALLED_DIGESTS = {
   'transfer/record-export.mjs': '79e108308b536935f48277d956a25a76d0fa9c3fe0a90e2b63cb3645a121c5b8',
@@ -35,7 +35,7 @@ const INSTALLED_DIGESTS = {
   'connectors/moomoo-rank.mjs': 'df8ceb300faf0624332de33d2efeeaf06db0bb0f949fb145cc7bd8c127985375',
   'connectors/moomoo-calendar.mjs': 'beacefcfdaa850d565001a787ee5222be556f1b2248c8af150723312c3ea7c0f',
   'connectors/moomoo-ipo.mjs': 'fb026793c3aff46d76784ec1f50bc992539babdb0af3b94662c1cd5c0bde29d6',
-  'connectors/moomoo-market-rest.mjs': 'd45843f34ec391409e5e9e0187f048cfafd2af2c3595c4df6685c0f6fe4d35dc',
+  'connectors/moomoo-market-rest.mjs': 'cf44cbc9cb698538467ab1878c86e21ee3827bcc40c58ece687f7e7ba4f83be3',
   'connectors/moomoo-valuation.mjs': '2420c013a425b2f8a4318fc74fbef2883c086d5ed44e169ff676db0be55e4539',
   'connectors/moomoo-analyst-consensus.mjs': 'cba686669993efd8320976e1fdf784939fc8397dbb1cb02740701efbdde02b06',
   'connectors/moomoo-corporate-actions.mjs': 'ece429e27d338a997de40bbc37a3b161b1ec7ec36ef11cb7ff8fdabff96d56d0',

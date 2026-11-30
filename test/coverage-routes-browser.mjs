@@ -189,6 +189,9 @@ export async function verifyRouteViews(page) {
   await routes.getByRole('searchbox', { name: 'Route or tool', exact: true }).fill('owner-plate');
   await routes.getByRole('cell', { name: 'GET /api/v1.0/quote/{symbol}/owner-plate', exact: true }).click();
   await routes.getByText('quote:read · Signed local market REST fixture').waitFor();
+  await routes.getByRole('searchbox', { name: 'Route or tool', exact: true }).fill('quote_owner_plate');
+  await routes.getByRole('cell', { name: 'quote_owner_plate', exact: true }).click();
+  await routes.getByText('quote:read · Signed local owner-plate MCP fixture').waitFor();
   for (const [route, tool, evidence] of [
     ['GET /api/v1.0/quote/valuation/plate-stocks', 'quote_valuation_plate_stock_list', 'Signed local plate-stocks MCP fixture'],
     ['GET /api/v1.0/quote/economic-calendar/hot', 'quote_economic_calendar_hot', 'Signed local economic-calendar-hot MCP fixture'],

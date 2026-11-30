@@ -57,7 +57,7 @@ test('mapped reads cover the MCP market family and reviewed REST projections', (
   assert.ok(summary.mapped_operations.includes('read.community-search'));
   assert.ok(summary.mapped_operations.includes('read.search-hot-stocks'));
   assert.ok(summary.mapped_operations.includes('read.search-hot-topics'));
-  assert.deepEqual(summary.rest_only_mapped, ['calendar', 'owner-plate', 'financial-estimates', 'earnings-card', 'jp-performance',
+  assert.deepEqual(summary.rest_only_mapped, ['calendar', 'financial-estimates', 'earnings-card', 'jp-performance',
     'dividend-statistics', 'influencer', 'etf', 'event-contract', 'crypto-market', 'stock-connect', 'chip-cbbc']);
   assert.equal(mappedReads(providerCoverage).length, 100);
   assert.ok(summary.excluded.includes('trading') && summary.excluded.includes('crypto-trading'));
@@ -73,25 +73,26 @@ test('mapped reads cover the MCP market family and reviewed REST projections', (
   for (const operation of Object.keys(researchRestTools)) assert(summary.mapped_operations.includes(operation));
 });
 
-test('the outstanding-query register maps REST-only owner plate and reconciles candidate totals', () => {
+test('the outstanding-query register maps owner plate over REST and MCP and reconciles candidate totals', () => {
   const csv = readFileSync(new URL('../qualification/moomoo/outstanding-market-queries.csv', import.meta.url), 'utf8').trim();
   const rows = csv.split(/\r?\n/).slice(1).map(line => Array.from(line.matchAll(/"((?:[^"]|"")*)"/g), match => match[1].replaceAll('""', '"')));
   assert.equal(rows.length, 238);
   assert.ok(rows.every(row => row.length === 17));
-  assert.equal(rows.filter(row => row[2] === 'mapped').length, 81);
+  assert.equal(rows.filter(row => row[2] === 'mapped').length, 82);
   assert.equal(rows.filter(row => row[2] === 'mapped' && row[0] === 'REST').length, 63);
   const candidates = rows.filter(row => row[2] === 'candidate');
-  assert.equal(candidates.length, 157);
+  assert.equal(candidates.length, 156);
   assert.equal(candidates.filter(row => row[0] === 'REST').length, 123);
-  assert.equal(candidates.filter(row => row[0] === 'MCP').length, 34);
+  assert.equal(candidates.filter(row => row[0] === 'MCP').length, 33);
   const ownerRest = rows.find(row => row[0] === 'REST' && row[1] === 'GET /api/v1.0/quote/{symbol}/owner-plate');
   assert.deepEqual([ownerRest[2], ownerRest[6], ownerRest[7], ownerRest[8]],
     ['mapped', 'quote_owner_plate', 'Signed local market REST fixture', 'quote:read']);
   assert.match(ownerRest[11], /optional simplified and traditional Chinese translations/);
   const ownerMcp = rows.find(row => row[0] === 'MCP' && row[1] === 'quote_owner_plate');
-  assert.deepEqual([ownerMcp[2], ownerMcp[6], ownerMcp[7], ownerMcp[8]],
-    ['candidate', 'quote_owner_plate', 'Review fields, rights and quota', 'quote:read']);
-  assert.equal(ownerMcp[2], 'candidate');
+  assert.deepEqual([ownerMcp[2], ownerMcp[5], ownerMcp[6], ownerMcp[7], ownerMcp[8], ownerMcp[16]],
+    ['mapped', 'mapped', 'quote_owner_plate', 'Signed local owner-plate MCP fixture', 'quote:read',
+      '94587c3aae0db789b8f5c4bbde2769856a825a98']);
+  assert.match(ownerMcp[11], /optional simplified and traditional Chinese translations/);
   for (const [transport, label, tool, evidence, units] of [
     ['REST', 'GET /api/v1.0/quote/search-quote', '', 'Signed local market REST fixture', /prefixed code.*exact stock ID/],
     ['REST', 'POST /api/v1.0/quote/stock-basicinfo', 'quote_stock_basicinfo', 'Signed local market REST fixture', /partial valid results/],
@@ -201,7 +202,7 @@ test('pinned route inventory reconciles aliases, transport-specific evidence and
     assert.match(route.units, /Documented fields:/, operation);
     assert.equal(route.evidence, 'Signed local market REST fixture', operation);
   }
-  assert.equal(on('MCP').filter(row => row.status === 'mapped').length, 42);
+  assert.equal(on('MCP').filter(row => row.status === 'mapped').length, 43);
   assert.equal(on('REST').filter(row => row.status === 'mapped').length, 107);
   for (const [transport, label] of [['REST', 'GET /api/v1.0/quote/{symbol}/research/analyst-consensus'], ['MCP', 'quote_research_analyst_consensus']]) {
     const consensus = on(transport).find(row => row.label === label);
@@ -241,14 +242,16 @@ test('pinned route inventory reconciles aliases, transport-specific evidence and
   assert.equal(on('MCP').find(row => row.label === 'quote_financials_estimate'), undefined);
   const ownerPlateFamily = providerCoverage.find(entry => entry.id === 'owner-plate');
   assert.deepEqual([ownerPlateFamily.status, ownerPlateFamily.transport, [...ownerPlateFamily.operations], [...ownerPlateFamily.mcp]],
-    ['mapped', 'REST', ['read.owner-plate'], []]);
+    ['mapped', 'MCP+REST', ['read.owner-plate'], ['quote_owner_plate']]);
   assert.equal(ownerPlateFamily.sources[0].sha256, '2267d66f352c5d4d709e38079e26bafda91d7ed930b038a329ae3250e5554493');
   const ownerPlateRoute = on('REST').find(row => row.label === 'GET /api/v1.0/quote/{symbol}/owner-plate');
   assert.deepEqual([ownerPlateRoute.status, ownerPlateRoute.scope, ownerPlateRoute.evidence],
     ['mapped', 'quote:read', 'Signed local market REST fixture']);
   assert.match(ownerPlateRoute.units, /optional simplified and traditional Chinese translations/);
-  assert.deepEqual([on('MCP').find(row => row.label === 'quote_owner_plate').status,
-    on('MCP').find(row => row.label === 'quote_owner_plate').evidence], ['candidate', 'Review fields, rights and quota']);
+  const ownerPlateMcpRoute = on('MCP').find(row => row.label === 'quote_owner_plate');
+  assert.deepEqual([ownerPlateMcpRoute.status, ownerPlateMcpRoute.scope, ownerPlateMcpRoute.evidence],
+    ['mapped', 'quote:read', 'Signed local owner-plate MCP fixture']);
+  assert.equal(ownerPlateMcpRoute.units, ownerPlateRoute.units);
   const referenceFamily = providerCoverage.find(entry => entry.id === 'reference-data');
   assert.deepEqual([referenceFamily.status, referenceFamily.transport, [...referenceFamily.operations], [...referenceFamily.mcp]],
     ['mapped', 'MCP+REST', Object.keys(referenceDataTools), ['quote_stock_basicinfo']]);
