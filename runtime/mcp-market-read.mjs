@@ -1,6 +1,6 @@
 import { STOCK_SCREEN_TOOL, buildMoomooStockScreen, projectMoomooStockScreen } from 'agentic-gateway/connectors/moomoo-stock-screen';
 import { rankingTools, regionalIpoTools } from '../src/moomoo-research-tools.mjs';
-import { requiresMarketRest, marketRestSpecs, sessionMcpSpecs, isSessionMcp, verifySessionMcp, sessionMcpArguments, capitalMcpSpecs, isCapitalMcp, verifyCapitalMcp, capitalMcpArguments, consensusMcpSpecs, isConsensusMcp, verifyConsensusMcp, consensusMcpArguments, corporateMcpSpecs, isCorporateMcp, verifyCorporateMcp, corporateMcpArguments, financialMcpSpecs, isFinancialMcp, verifyFinancialMcp, financialMcpArguments, validateFinancialMcpSource, valuationMcpSpecs, isValuationMcp, verifyValuationMcp, valuationMcpArguments, calendarMcpSpecs, isCalendarMcp, verifyCalendarMcp, calendarMcpArguments, marketPage } from './moomoo-market-rest.mjs';
+import { requiresMarketRest, marketRestSpecs, sessionMcpSpecs, isSessionMcp, verifySessionMcp, sessionMcpArguments, capitalMcpSpecs, isCapitalMcp, verifyCapitalMcp, capitalMcpArguments, consensusMcpSpecs, isConsensusMcp, verifyConsensusMcp, consensusMcpArguments, corporateMcpSpecs, isCorporateMcp, verifyCorporateMcp, corporateMcpArguments, financialMcpSpecs, isFinancialMcp, verifyFinancialMcp, financialMcpArguments, validateFinancialMcpSource, valuationMcpSpecs, isValuationMcp, verifyValuationMcp, valuationMcpArguments, calendarMcpSpecs, isCalendarMcp, verifyCalendarMcp, calendarMcpArguments, referenceDataMcpSpecs, isReferenceDataMcp, verifyReferenceDataMcp, referenceDataMcpArguments, validateReferenceMcpSource, marketPage } from './moomoo-market-rest.mjs';
 import { createPrivateKey, sign } from 'node:crypto';
 import { accountOperation, historyOperation, simulatorOperation, verifySimulatorMcpSpec, verifySimulatorDescriptor,
   validateSimulatorRead, simulatorMcpArguments, selectedSimulatorAccount, simulatorPage, historyPagination } from './moomoo-simulator-read.mjs';
@@ -45,6 +45,7 @@ export function createMcpMarketReadAdapter({ provider, token, mapping, attestati
   requireThat(mapping?.protocol === definition.transport.protocol && mapping.operations && typeof mapping.operations === 'object', 'INVALID_MAPPING');
   for (const [operation, spec] of Object.entries(mapping.operations)) {
     requireThat(!requiresMarketRest(operation, spec.tool), 'INVALID_MAPPING');
+    if (isReferenceDataMcp(operation, spec)) { verifyReferenceDataMcp(operation, spec); continue; }
     if (isCapitalMcp(operation, spec)) { verifyCapitalMcp(operation, spec); continue; }
     if (isConsensusMcp(operation, spec)) { verifyConsensusMcp(operation, spec); continue; }
     if (isCorporateMcp(operation, spec)) { verifyCorporateMcp(operation, spec); continue; }
@@ -138,6 +139,7 @@ export function createMcpMarketReadAdapter({ provider, token, mapping, attestati
         requireThat(admitted.limits.max_calls >= (operation === accountOperation ? 4 : 5), 'BUDGET_HALT');
       }
       if (Object.hasOwn(sessionMcpSpecs, operation)) sessionMcpArguments(mapping.operations[operation], inputs, allowed);
+      if (Object.hasOwn(referenceDataMcpSpecs, operation)) referenceDataMcpArguments(mapping.operations[operation], inputs, allowed);
       if (Object.hasOwn(capitalMcpSpecs, operation)) capitalMcpArguments(mapping.operations[operation], inputs, allowed);
       if (Object.hasOwn(consensusMcpSpecs, operation)) consensusMcpArguments(mapping.operations[operation], inputs, allowed);
       if (Object.hasOwn(corporateMcpSpecs, operation)) corporateMcpArguments(mapping.operations[operation], inputs, allowed);
@@ -182,6 +184,7 @@ export function createMcpMarketReadAdapter({ provider, token, mapping, attestati
       const screen = operation === 'read.stock-screen';
       const privateRead = simulatorOperation(operation);
       const sessionRead = Object.hasOwn(sessionMcpSpecs, operation);
+      const referenceRead = Object.hasOwn(referenceDataMcpSpecs, operation);
       const capitalRead = Object.hasOwn(capitalMcpSpecs, operation);
       const consensusRead = Object.hasOwn(consensusMcpSpecs, operation);
       const corporateRead = Object.hasOwn(corporateMcpSpecs, operation);
@@ -197,6 +200,8 @@ export function createMcpMarketReadAdapter({ provider, token, mapping, attestati
         parameters = simulatorMcpArguments(operation, request, binding);
       } else if (sessionRead) {
         parameters = sessionMcpArguments(spec, request, allowed);
+      } else if (referenceRead) {
+        parameters = referenceDataMcpArguments(spec, request, allowed);
       } else if (capitalRead) {
         parameters = capitalMcpArguments(spec, request, allowed);
       } else if (consensusRead) {
@@ -223,7 +228,7 @@ export function createMcpMarketReadAdapter({ provider, token, mapping, attestati
         }
       }
       const { source, response } = await callTool(allowed.name, parameters, signal);
-      const raw = privateRead || screen || research || sessionRead || capitalRead || consensusRead || corporateRead || financialRead || valuationRead || calendarRead ? undefined : ownPath(source, spec.rows_path);
+      const raw = privateRead || screen || research || sessionRead || referenceRead || capitalRead || consensusRead || corporateRead || financialRead || valuationRead || calendarRead ? undefined : ownPath(source, spec.rows_path);
       let rows, decimals = [], metadata = {};
       if (privateRead) {
         const body = providerFields(source);
@@ -231,8 +236,9 @@ export function createMcpMarketReadAdapter({ provider, token, mapping, attestati
         decimals = rows.map(() => ({}));
         metadata.account = operation === accountOperation ? rows[0] : selected;
         if (operation === historyOperation) metadata.pagination = historyPagination(body, request, binding);
-      } else if (capitalRead || consensusRead || corporateRead || financialRead || valuationRead || calendarRead) {
+      } else if (referenceRead || capitalRead || consensusRead || corporateRead || financialRead || valuationRead || calendarRead) {
         const body = providerFields(source);
+        if (referenceRead) validateReferenceMcpSource(spec, body);
         if (financialRead) validateFinancialMcpSource(spec, body);
         ({ rows, decimals, ...metadata } = marketPage(spec, request, JSON.stringify(body)));
       } else if (sessionRead) {

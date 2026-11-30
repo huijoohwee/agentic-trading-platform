@@ -14,14 +14,14 @@ const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 // Reviewed pin of the exact Gateway tree Trading consumes (E-57). npm seals the tarball with the lock
 // integrity; the file digests protect the installed manifest, connector and profile bytes against an
 // edited fixture, a forked revision or a local override. No network and no provider call here.
-const REVISION = 'e20105ee7fb501526298409f43a0cff020872c2b';
+const REVISION = '02d534f00785f46722fbaca9209adf77a0e62c64';
 const DEP_URL = 'https://codeload.github.com/huijoohwee/agentic-gateway/tar.gz/' + REVISION;
-const LOCK_INTEGRITY = 'sha512-/tzIyft6knz+9g0JipP6QzNfCPxz3DGAU7N8lHe3zr+7BAjz9A18UaUrokT92rymp58okHNhsoO6tK0nrP16Pg==';
+const LOCK_INTEGRITY = 'sha512-R15sMaPlaYVDuo+viQibAqdPyhVveLJUM95U09LKYHZH4L+HxJ1jS2Xc8pP2N9lvgcAjEC3KTNQQ12G3uKXF+Q==';
 const INSTALLED_VERSION = '0.1.0';
 const INSTALLED_DIGESTS = {
   'transfer/record-export.mjs': '79e108308b536935f48277d956a25a76d0fa9c3fe0a90e2b63cb3645a121c5b8',
   'transfer/browser-files.mjs': '5816be9e6336695bf53e5b4d4d3019e99c1ccb18a8665783ece9471dfa52f595',
-  'package.json': '18daaaba462f57a3e2f45ec4e121ddef3f5e3bedab3e6bddc86dcb21e7cc084e',
+  'package.json': '60736b9c1515b531f8e2f2042f2f5a44b818edcdfd09ab1df8d4ac2165abf8df',
   'connectors/moomoo-securities-history.mjs': '3006992c4c22f3add8b53ab0752ba9fbb864284b02960b5458dc14a2d70f9e2b',
   'vendor/agentic-base/record-links.mjs': '6937780170163adee7e2c356a9c7769fb0ddfe206c90497fcaa36e8b97f9f046',
   'resolver.mjs': '3beccdaaa511086434c8628edab831ad47ebe3a585c04947fc9020b7f66d4116',
@@ -43,6 +43,7 @@ const INSTALLED_DIGESTS = {
   'connectors/moomoo-ark.mjs': '30c78240788dec3cadf815eb78cb5160b1e457f41938c9f365e622f51d44d262',
   'connectors/moomoo-research.mjs': 'ccd6a6e2a498a3a7a1c1d51c81708c77eea9286d9dc1a8594a0fd316f3806b7f',
   'connectors/moomoo-stock-screen.mjs': '637730130ac76d63f7f39c54527716e663694c458cc21612a6590d6db4b3d1a1',
+  'connectors/moomoo-reference-data.mjs': '0282998d171cf6021f808b530e87877db80ec6c0cac544b37c28042356ad31d9',
   'connectors/moomoo-fields.json': '5a3adf13c7925ef33884fcbe87b882992a93733933fbd631f572218b6d7c1d13',
   'connectors/moomoo-catalog.json': 'b6046103367e103e9eca1424a1984d35c4cd9ef72ff1813cc1aca3c47dcbfe64',
   'connectors/profiles.json': '795ecdd823357d65438d6a061e05e58b7b11cc3c6e830d9e9eef2c1fc8a69b32',
@@ -74,7 +75,7 @@ test('Trading pins the exact reviewed Gateway manifest, lock and installed impor
   const installed = JSON.parse(read('node_modules/agentic-gateway/package.json'));
   assert.equal(installed.name, 'agentic-gateway');
   assert.equal(installed.version, INSTALLED_VERSION);
-  for (const key of ['.', './connectors/moomoo-coverage', './connectors/moomoo', './connectors/moomoo-stock-screen', './connectors/moomoo-market-rest', './connectors/moomoo-trade-event', './connectors/moomoo-quote-socket', './provider-profiles', './connectors/moomoo-catalog.json', './connectors/moomoo-fields.json']) {
+  for (const key of ['.', './connectors/moomoo-coverage', './connectors/moomoo', './connectors/moomoo-stock-screen', './connectors/moomoo-market-rest', './connectors/moomoo-reference-data', './connectors/moomoo-trade-event', './connectors/moomoo-quote-socket', './provider-profiles', './connectors/moomoo-catalog.json', './connectors/moomoo-fields.json']) {
     assert.equal(typeof installed.exports[key], 'string');
   }
   for (const rel of Object.keys(INSTALLED_DIGESTS)) guardInstalled(rel);

@@ -44,7 +44,7 @@ The table shows security IDs and strike prices with their original digits, plus 
 
 ## Route inventory and offline research reads
 
-In the market desk, open **Inspect a saved research result** and select the JSON returned by Trading’s `/api/gateway` or `/mcp`. The file stays in the tab. The inspector reads 34 operations, including earnings calendars, capital flow, rankings, stock screens, financial statements and futures. Expand a row to see its exact values and units. Use **Next rows** to move within the saved file. A provider continuation cursor appears separately and requires an authorized new request.
+In the market desk, open **Inspect a saved research result** and select the JSON returned by Trading’s `/api/gateway` or `/mcp`. The file stays in the tab. The inspector reads 37 operations, including earnings calendars, capital flow, rankings, stock screens, financial statements, futures and instrument reference data. Expand a row to see its exact values and units. Use **Next rows** to move within the saved file. A provider continuation cursor appears separately and requires an authorized new request.
 
 Choose **Open example calendar** to explore three synthetic earnings rows entirely on device. To try the export workflow, run `node scripts/export-calendar-fixture.mjs /tmp/calendar-example.json` with an unused destination and open the result. Its checksum detects a changed fixture. The inspector labels file origin as unverified and displays the source reported in the file.
 
@@ -52,7 +52,7 @@ Open **Moomoo OpenAPI coverage** on a primed dashboard to search the pinned Gate
 
 The reviewed definitions in `runtime/moomoo-research.mjs` map `read.capital-flow` to a single symbol and session, and `read.rank` to one hot-list page. Capital flow preserves signed amounts in native currency and Unix milliseconds. A ranking result includes the provider's completion flag, next cursor and total. Each subsequent page needs a new admitted request. Run `node --test test/runtime-rest-market-read.test.mjs test/provider-ticker-receipt.test.mjs` for signed local examples. A host that binds both transports for one provider supplies separate private `provider_credentials[provider].transports.MCP` and `.REST` entries. The dashboard renders saved evidence offline.
 
-The route inventory identifies 30 REST mappings, including 26 GETs with parameter-bound signed fixtures and the market-wide stock-screen POST. The dashboard lists the reviewed projection and units for each mapped route. Other endpoints in the same family keep their own status.
+The route inventory identifies 33 REST mappings, including 28 GETs with parameter-bound signed fixtures and the market-wide stock-screen and stock-basicinfo POSTs. The dashboard lists the reviewed projection and units for each mapped route. Other endpoints in the same family keep their own status.
 
 | Research read | Fields covered by the fixture |
 | --- | --- |
@@ -74,14 +74,14 @@ Search for `/sim-trade/` in the route inventory. Six GETs cover account discover
 
 Opening an advertised tool in the route finder loads its public HTTP field register from the sealed site. The field list shows path variables, declared parameters, body fields, limits and top-level response names. Required and optional labels reflect explicit values in the published schema. Connected MCP admission still checks the host’s own descriptor.
 
-The route finder combines 196 original mirror sources and 109 separately hashed public Markdown files. It lists 258 distinct REST routes, 107 public tool names and 24 push topics. Thirty-four REST reads have local mappings. Nineteen MCP tools have mappings. Four have Desktop captures, one serves stock screens, and fourteen serve locally tested research reads. The connected captures retain their own host, operation and grant.
+The route finder combines 196 original mirror sources and 109 separately hashed public Markdown files. It lists 258 distinct REST routes, 107 public tool names and 24 push topics. Thirty-seven REST reads have local mappings. Twenty MCP tools have mappings. Four have Desktop captures, one serves stock screens, and fifteen serve locally tested research reads. The connected captures retain their own host, operation and grant.
 
 
 ## Research over MCP
 
-The `researchMcpMapping` export in `runtime/moomoo-research.mjs` supplies the fourteen research projections and the stock-screen projection. Choose the operation and tool in the private provider definition. Pin the host's own `tools/list` descriptor, mapping, rights, account, expiry and zero-cost budget. Sign the exact parameters including any cursor. For example, `read.capital-flow` takes `{"symbol":"HK.00700","section":"NORMAL"}` and maps to `quote_capital_flow`. The shareholder tool accepts `period_id=0` when specified.
+The `researchMcpMapping` export in `runtime/moomoo-research.mjs` supplies the fourteen research projections and the stock-screen projection. The separate `referenceDataMcpMapping` in `runtime/moomoo-market-rest.mjs` adds the stock-basicinfo projection; search and historical lookup remain REST-only. Choose the operation and tool in the private provider definition. Pin the host's own `tools/list` descriptor, mapping, rights, account, expiry and zero-cost budget. Sign the exact parameters including any cursor. For example, `read.capital-flow` takes `{"symbol":"HK.00700","section":"NORMAL"}` and maps to `quote_capital_flow`. The shareholder tool accepts `period_id=0` when specified.
 
-Signed fixtures exercise sector lists, HK IPOs, headline search, profiles, statements, dividends, shareholders, unusual derivatives, option chains and expiries, capital flow, valuation, short interest and top brokers. Each successful fixture uses four MCP messages including one business call. The offline viewer opens saved Gateway pages from either transport. A connected result requires its own host and grant evidence.
+Signed fixtures exercise sector lists, HK IPOs, headline search, profiles, statements, dividends, shareholders, unusual derivatives, option chains and expiries, capital flow, valuation, short interest, top brokers and stock basic info. Each successful fixture uses four MCP messages including one business call. The offline viewer opens saved Gateway pages from either transport. A connected result requires its own host and grant evidence.
 
 ## Stock screening over REST and MCP
 
@@ -91,11 +91,17 @@ The REST adapter builds a JSON POST only for the exact stock-screen route on the
 
 ## Market REST reads
 
-Use `marketRestMapping` from `runtime/moomoo-market-rest.mjs` for a private provider bound to `https://webapi.moomoo.com/`. The mapping includes the existing research operations and the five market reads. The operator signs the exact selectors on each tool entry. The running gateway reserves the approved call budget and returns the same saved result when the same request is replayed through HTTP or MCP.
+Use `marketRestMapping` from `runtime/moomoo-market-rest.mjs` for a private provider bound to `https://webapi.moomoo.com/`. The mapping includes the existing research operations, the five market reads and the three instrument reference-data reads. The operator signs the exact selectors on each tool entry. The running gateway reserves the approved call budget and returns the same saved result when the same request is replayed through HTTP or MCP.
 
 For `read.candle-history`, the operator signs the exact date window, duration or interval selectors, symbol and cursor. A rights proof must name the symbol and `quote:read` and permit private ledger retention and display. Include a current `history-quota` proof with the symbol, stable provider-user quota pool identity (`pool_digest`), observation time (`observed_utc`), `remaining_targets`, `active_target` and `deny_at_exhaustion`. Account aliases sharing that pool use one durable slot counter. A possible new target reserves one slot atomically with the call budget, including when a token is supplied. Refresh the headroom observation after prior calls have left their grant window. Replay the completed request to reuse its receipt. A new page needs its own grant. The desk shows the opaque token and backward millisecond cursor when supplied, and keeps raw volume visible when its scale is unknown. [History K-Line](https://open.moomoo.com/api/quote/basic-data/history-kline)
 
 `read.ticker` accepts one symbol or a list of up to 400. `read.depth` retains each exchange and scales its volumes using the supplied precision. `read.tape` keeps the exact 64-bit trade sequence, repeated session filters and trade direction. `read.candles` retains the market date, Unix milliseconds and requested interval and adjustment on each bar. The saved-result viewer reads these REST pages entirely offline. Select an exchange for a depth ladder, inspect the first 40 tape volumes or compare the last 30 candlesticks and their volume columns. Expand a row to inspect its exact source values. Signed local fixtures establish the mapping. A connected REST capture requires the host's current entitlement, rights and zero-cost grant.
+
+## Instrument search and reference data
+
+`read.search-quote` is REST-only. It accepts a non-empty keyword and an optional page size from 1 to 100, returning market-prefixed codes, localized names, security type and an optional exact stock ID. `read.stock-basicinfo` uses REST or the reviewed `quote_stock_basicinfo` MCP tool for 1–400 unique prefixed symbols. It preserves partial valid results, nullable contract size, boolean flags and exact stock IDs; rounded numeric MCP identifiers fail closed. `read.historical-info` is REST-only and binds one symbol and market-local date to source identity, localized names, optional listing/delisting clocks and the delisting flag. An empty historical result is valid.
+
+Signed local fixtures cover all four transport rows, and the saved-result viewer validates and renders the projected fields offline. Trading now pins the reviewed Gateway revision and verifies the installed reference-data connector bytes before importing it. Connected qualification still requires the selected host's descriptor where applicable, current rights, quota and enforced $0 headroom; source integration and Dev verification do not establish provider or production authority.
 
 ## Recheck Playbook data offline
 

@@ -26,6 +26,12 @@ export const sessionTools = Object.freeze({
   'read.trading-days': 'quote_trading_days',
 });
 
+export const referenceDataTools = Object.freeze({
+  'read.search-quote': 'quote_search_quote',
+  'read.stock-basicinfo': 'quote_stock_basicinfo',
+  'read.historical-info': 'quote_historical_info',
+});
+
 export const rankingNames = Object.freeze(['top-movers', 'us-pre-market', 'us-after-hours', 'us-overnight',
   'period-change', 'dividend', 'high-dividend-soe', 'earnings-beat', 'short-selling']);
 export const rankingTools = Object.freeze(Object.fromEntries(rankingNames.map(name =>

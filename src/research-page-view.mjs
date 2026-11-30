@@ -5,7 +5,12 @@ const labels = {
   code: 'Symbol', pub_type: 'Publication session', earnings_date: 'Market-local earnings date',
   earnings_timestamp: 'Publication time (Unix µs)', eps_actual: 'Actual EPS', eps_predict: 'Estimated EPS',
   period_text: 'Fiscal period', capital_flow_item_time: 'Flow time (Unix ms)', in_flow: 'Net inflow',
-  factor: 'Factor', raw: 'Source integer', value: 'Value', item_list: 'Statement items'
+  factor: 'Factor', raw: 'Source integer', value: 'Value', item_list: 'Statement items',
+  stock_id: 'Exact stock ID', sec_type: 'Security type', lot_size: 'Lot size', listing_date: 'Listing date',
+  suspension: 'Suspended', contract_size: 'Contract size', main_contract: 'Main contract',
+  listing_time: 'Listing time (Unix ms)', delisting_flag: 'Delisting flag', delisting_time: 'Delisting time (Unix ms)',
+  date: 'Market date', src_code: 'Source code', stock_type: 'Stock type', stock_child_type: 'Stock child type',
+  stock_owner: 'Stock owner', state: 'State'
 };
 const label = key => labels[key] ?? (key[0].toUpperCase() + key.slice(1)).replaceAll('_', ' ');
 function show(value) {
@@ -27,7 +32,7 @@ function rowList(parent, rows, node) {
       const row = rows[index], item = node('details');
       const identity = [row.symbol, row.code, row.market, row.factor, row.display_name, row.category_name, row.name, row.holding_name, row.title, row.timestamp]
         .find(value => value != null && String(value).trim() !== '');
-      const detail = row.market_state ?? row.ex_date ?? row.earnings_date ?? row.market_date ?? row.capital_flow_item_time ?? row.exchange ?? row.sequence ?? row.time_ms ?? row.period_text ?? (row.factor ? row.value : undefined);
+      const detail = row.market_state ?? row.ex_date ?? row.earnings_date ?? row.market_date ?? row.capital_flow_item_time ?? row.exchange ?? row.sequence ?? row.time_ms ?? row.period_text ?? row.date ?? row.listing_date ?? (row.factor ? row.value : undefined);
       const summary = [identity ?? 'Row ' + (index + 1), detail].filter(value => value != null).join(' · ');
       item.append(node('summary', summary));
       item.addEventListener('toggle', function expand() {
