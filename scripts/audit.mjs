@@ -5,7 +5,10 @@ import { auditSnapshot, restoreAudit } from '../src/local-audit.mjs';
 
 const jsonFile = async path => JSON.parse(await boundedText(path, 499_999));
 const args = process.argv.slice(2);
-if (args[0] === '--playbook-pb9' && args.length <= 2) {
+if (args[0] === '--playbook-pb11' && args.length === 2) {
+  const { reviewPlaybookSources } = await import('./playbook-source-review.mjs');
+  console.log(JSON.stringify(await reviewPlaybookSources(args[1]), null, 2));
+} else if (args[0] === '--playbook-pb9' && args.length <= 2) {
   const { evaluateLongCall, longCallFixtureReport } = await import('../src/long-call.mjs');
   const report = args[1] ? await evaluateLongCall(await jsonFile(args[1])) : await longCallFixtureReport();
   console.log(JSON.stringify(report, null, 2));
@@ -86,4 +89,4 @@ if (args[0] === '--playbook-pb9' && args.length <= 2) {
   const json = JSON.stringify(result, null, 2);
   if (Buffer.byteLength(json) > 500_000) throw Error('Audit output exceeds the portable file budget');
   console.log(json);
-} else throw Error('Usage: npm run audit:local -- [--playbook cloud|desk | --playbook-pb5 cloud|desk [PRIVATE_DIRECTORY] | --playbook-pb6 [FILE] | --playbook-pb7 fresh|stale [PRIVATE_DIRECTORY] | --playbook-pb8 | --playbook-pb9 [FILE] | --input FILE | --export [FILE] | --witness [FILE] | --restore ARCHIVE WITNESS]');
+} else throw Error('Usage: npm run audit:local -- [--playbook cloud|desk | --playbook-pb5 cloud|desk [PRIVATE_DIRECTORY] | --playbook-pb6 [FILE] | --playbook-pb7 fresh|stale [PRIVATE_DIRECTORY] | --playbook-pb8 | --playbook-pb9 [FILE] | --playbook-pb11 MANIFEST | --input FILE | --export [FILE] | --witness [FILE] | --restore ARCHIVE WITNESS]');

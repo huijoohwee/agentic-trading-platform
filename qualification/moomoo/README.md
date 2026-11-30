@@ -97,6 +97,24 @@ For `read.candle-history`, the operator signs the exact date window, duration or
 
 `read.ticker` accepts one symbol or a list of up to 400. `read.depth` retains each exchange and scales its volumes using the supplied precision. `read.tape` keeps the exact 64-bit trade sequence, repeated session filters and trade direction. `read.candles` retains the market date, Unix milliseconds and requested interval and adjustment on each bar. The saved-result viewer reads these REST pages entirely offline. Select an exchange for a depth ladder, inspect the first 40 tape volumes or compare the last 30 candlesticks and their volume columns. Expand a row to inspect its exact source values. Signed local fixtures establish the mapping. A connected REST capture requires the host's current entitlement, rights and zero-cost grant.
 
+## Recheck Playbook data offline
+
+Run `npm run audit:local -- --playbook-pb11 MANIFEST` to inspect existing Gateway research exports. Use a JSON manifest with schema `playbook-source-review/v1` and these fields.
+
+| Field | Input |
+| --- | --- |
+| `evaluatedAt`, `closedAt` | UTC timestamps at whole-second precision. Supply the evaluation time and the official close for the final session. |
+| `sessions` | Exactly 260 market dates in chronological order, ending at that close. Supply dates from the reviewed exchange calendar. |
+| `history` | Object from market-prefixed symbols to saved `read.candle-history` JSON filenames. The report checks SPY, the 11 sector ETFs and QQQ. Omitted symbols report missing evidence. |
+| `volume` | `null` or an object with `symbol`, `file` and a reviewed lookback in `sessions`. Use an unadjusted daily history export for that symbol. |
+| `sales` | `null` or an object with `symbol` and `file` pointing to that symbol’s saved `read.earnings-card` result. |
+
+Paths are relative to the manifest unless absolute. Each input is limited to 480 kB. The report needs no network, reads no provider credentials and leaves the imported files and Trading state untouched. The existing saved-result reader validates structure. Review the original capture and its authority separately before trusting its provenance.
+
+For GQ-1–GQ-3, the documented history route requests one symbol and allows up to 370 bars. A matching PB11 window means one saved page contains the 260 requested sessions and carries the daily, regular-session, forward-adjustment selectors. A continuation for older dates can coexist with a complete requested window. The recorded adjustment is the request selector. Confirm applied adjustment on the qualified host, for example by reconciling adjusted and unadjusted closes across a known split. Verify one page per symbol using the two existing Playbook read batches and the operator’s rights, quota and enforced $0 proof. [History K-Line](https://open.moomoo.com/api/quote/basic-data/history-kline)
+
+The volume candidate is the exact mean of whole share counts over the supplied complete lookback. The sales candidate is reported quarterly operating-revenue YoY from a card published by the observation time. Forecasts and unknown volume scales yield **UNKNOWN**. Both candidates stay in **REVIEW** until the Playbook owner confirms the lookback and the sales definition. Native stock-screen filters still need Gateway owner acceptance and provider evidence for the field IDs, fiscal period or lookback, units, null cases and boundary values. Trading should advance its Gateway pin after that release and verify the new mappings under signed local fixtures before connected qualification. PB-C03 still returns **UNKNOWN** when required factor evidence is absent. [Earnings card](https://open.moomoo.com/api/quote/financials/quote-financials-earnings-card) · [Stock screen](https://open.moomoo.com/api/quote/screening/stock-screen)
+
 ## Bounded quote WebSocket captures
 
 The private runtime gateway accepts `read.quote-stream` through its HTTP and MCP entry points. A read opens one secure socket to moomoo's quote service, authenticates, subscribes to one symbol and topic, and waits for the unsubscribe acknowledgement. Supported topics are `quote`, `order_book`, `ticker` and `kline`. K-lines include the exact period and adjustment. A quiet market may produce zero frames. Each result carries the integration signer's receipt and the digest of the signed request grant.
