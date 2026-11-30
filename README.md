@@ -93,6 +93,14 @@ Trading 0.14.0 publishes two landing actions and 22 desk actions for Skills 0.10
 
 The local server saves to SQLite in `.runtime-private/desk`. Base caches the accepted session on the device. Schema v2 loads existing v1 paper balances, orders, fills and preferences. The chart and strategy editor work offline on sealed synthetic bars. Saves require the local server. Session receipts cap at 10,000, serialized state at 480,000 bytes, and fills and equity samples at 1,000 each. Before source rollback, stop the server and retain the private directory, including its SQLite WAL files. Serve the previous sealed build with its matching pre-upgrade data copy. Keep the current directory for reviewed recovery of later paper entries.
 
+### Read Playbook evidence in the desk
+
+Open **Paper trading desk** and select **Playbook** in the desk navigation. The panel opens on the synthetic Desk fixture. **Evidence source** also offers the Cloud fixture and the latest audit saved on this device from **Private cash-policy audit**. Use **Reload evidence** after importing another audit. The panel works offline after the shell is installed.
+
+The panel shows the posture and its issuer, issue time, expiry and status at evaluation. It displays all 11 SPY-relative sector rows with their session and close time, and all seven PB4 checks with their states and reasons. Each ticket shows its evaluation time, quote time, setup trigger, scheduled earnings date, size ceiling and risk where recorded. **Evidence digests** ties the display to the existing audit witness. Source dates belong to the selected evidence. Missing dates show **Unavailable**.
+
+Owner decisions apply before using the display operationally. Select the operating profile and designate the directive issuer and validity rules. Qualify adjusted daily closes and the Trading calendar, and resolve the factor evidence tracked in PB11. Existing unresolved rules still show their review or refusal reasons, including the Cloud no-chasing distance (OD-09).
+
 ### Install public historical observations
 
 The optional importer reads the CC BY 4.0 Uniswap v3 hourly archive by Zhou, Liu and Brini. It pins the 14.3 MB Parquet file by SHA-256, excludes publisher-marked missing observations and writes verified UTC partitions under 500 kB. The installer exposes six spot instrument bindings across four 0.05% pools. Prices use the displayed quote unit and volume uses the displayed base unit. Install before opening the desk, or restart the local server to reload the catalog. [Dataset and attribution](https://zenodo.org/records/17302324)

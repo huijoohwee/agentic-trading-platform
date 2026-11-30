@@ -17,7 +17,7 @@ function download(content, name, type) {
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
-export function renderTable(id, headers, rows) {
+export function renderTable(id, headers, rows, ariaLabel = id) {
   const host = el(id);
   if (!rows.length) {
     host.replaceChildren(document.createTextNode('No records'));
@@ -25,7 +25,7 @@ export function renderTable(id, headers, rows) {
     return;
   }
   const view = {
-    ariaLabel: id,
+    ariaLabel,
     columns: headers.map((name, i) => ({ id: String(i), name })),
     rows: rows.map((cells, i) => ({ id: String(i), cells: cells.map(String) }))
   };
@@ -43,6 +43,23 @@ export function renderTable(id, headers, rows) {
   } else host._table.update(view);
 }
 const table = renderTable;
+
+function bindPlaybook() {
+  const panel = el('playbook');
+  let mounting;
+  function open() {
+    panel.open = true;
+    mounting ??= import('./desk-playbook.mjs').then(module => module.mountDeskPlaybook(panel, renderTable)).catch(() => {
+      mounting = null;
+      el('playbook-status').textContent = 'Playbook unavailable. Close and reopen to retry.';
+    });
+  }
+  const follow = () => { if (location.hash === '#playbook') open(); };
+  panel.addEventListener('toggle', () => { if (panel.open) open(); });
+  document.querySelector('a[href="#playbook"]').addEventListener('click', open);
+  window.addEventListener('hashchange', follow);
+  follow();
+}
 export function bindPanels({ state, act, onError, getBars, onMarkers, settingsChanged, readFlow }) {
   let account,
     at,
@@ -265,6 +282,7 @@ export function bindPanels({ state, act, onError, getBars, onMarkers, settingsCh
     );
   }
   el('flow').ontoggle = flow;
+  bindPlaybook();
   function refresh(s, time, last) {
     at = time;
     price = last;

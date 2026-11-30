@@ -7,7 +7,8 @@
   gap: 1rem;
   min-inline-size: 0;
 }
-#desk section[id] {
+#desk section[id],
+#playbook {
   scroll-margin-block-start: var(--agentic-toolbar-dock-height, 0px);
 }
 footer,
@@ -159,8 +160,10 @@ button {
   margin: 0;
   font-size: 1.12rem;
 }
-#flow {
+#flow,
+#playbook {
   display: block;
+  min-inline-size: 0;
   overflow: hidden;
 }
 #flow section {
@@ -227,4 +230,13 @@ footer {
   #flow .pair {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+#playbook-evidence > * + *,
+#playbook-evidence section > * + * {
+  margin-block-start: 0.65rem;
+}
+#playbook-evidence dd {
+  margin-inline-start: 0;
+  overflow-wrap: anywhere;
 }

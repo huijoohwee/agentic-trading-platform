@@ -4,6 +4,74 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { serve } from '../scripts/serve.mjs';
 import { verifyTradingSkills } from './skills-browser.mjs';
+async function verifyPlaybookDesk(page) {
+  const panel = page.locator('#playbook');
+  const status = panel.locator('#playbook-status');
+  const choose = panel.getByLabel('Evidence source');
+  const posture = panel.locator('#playbook-posture');
+  const sectors = panel.getByRole('table', { name: 'Sector strength', exact: true });
+  const checks = panel.getByRole('table', { name: 'Pre-order checks', exact: true });
+  const source = panel.locator('#playbook-ticket-source');
+  await page.getByRole('navigation', { name: 'Desk sections' }).getByRole('link', { name: 'Playbook', exact: true }).click();
+  await status.filter({ hasText: 'Desk fixture · synthetic' }).waitFor();
+  assert.equal(await choose.inputValue(), 'desk');
+  assert.equal(await posture.locator('time[datetime="2026-11-13"]').count(), 1);
+  assert.equal(await posture.locator('time[datetime="2026-11-18T21:00:00Z"]').count(), 1);
+  assert.equal(await posture.locator('time[datetime="2026-11-19T14:30:00Z"]').count(), 1);
+  assert.equal(await posture.locator('time[datetime="2026-11-19T21:00:00Z"]').count(), 1);
+  await posture.getByText('FULL', { exact: true }).waitFor();
+  assert.equal(await panel.locator('#playbook-sector-source time[datetime="2026-11-18"]').count(), 1);
+  await sectors.getByText('XLB', { exact: true }).waitFor();
+  assert.equal(await sectors.getByRole('row').count(), 12);
+  for (let index = 1; index <= 7; index++)
+    await checks.getByRole('row').filter({ hasText: 'PB-C0' + index }).getByText('PASS', { exact: true }).waitFor();
+  for (const date of ['2026-11-19T15:00:00Z', '2026-11-19T14:59:00Z', '2026-11-24'])
+    assert.ok(await source.locator('time[datetime="' + date + '"]').count(), date);
+  await choose.selectOption('cloud');
+  await status.filter({ hasText: 'Cloud fixture · synthetic' }).waitFor();
+  await posture.getByText('AA Trading v6 / Portfolio v3', { exact: true }).waitFor();
+  assert.equal(await source.getByText('25', { exact: true }).count(), 1);
+  await choose.selectOption('saved');
+  await status.getByText('No saved audit on this device.', { exact: true }).waitFor();
+  assert.equal(await panel.locator('#playbook-evidence').isVisible(), false);
+
+  const saveAudit = includePlaybook => page.evaluate(async includePlaybook => {
+    const [{ openLocalAuditStore }, { auditSnapshot }, { playbookFixture }, { recordDirective }] = await Promise.all([
+      import('/src/audit-view.mjs'), import('/src/local-audit.mjs'), import('/src/playbook-fixture.mjs'), import('/src/regime.mjs'),
+    ]);
+    const base = await fetch('/src/audit-fixture.json').then(response => response.json());
+    const store = openLocalAuditStore();
+    const { revision } = await store.latest();
+    if (!includePlaybook) return store.accept({ input: base, audit: await auditSnapshot(base) }, revision);
+    const input = await playbookFixture(base, 'desk');
+    const { profile, reading, sectors, directive } = (await auditSnapshot(input)).playbook;
+    input.playbook.directive = await recordDirective({ ...directive, expiresAt: '2026-11-19T14:45:00Z' }, reading, sectors, profile);
+    input.tickets[0].directive_digest = input.playbook.directive.digest;
+    input.tickets.push({ ...input.tickets[0], ticket_id: 'T-PB10-SECOND', qty: 1, sector: 'UNSPECIFIED' });
+    input.playbook.facts['T-PB10-SECOND'] = input.playbook.facts[input.tickets[0].ticket_id];
+    return store.accept({ input, audit: await auditSnapshot(input) }, revision);
+  }, includePlaybook);
+  const reload = panel.getByRole('button', { name: 'Reload evidence' });
+  await saveAudit(false);
+  await reload.click();
+  await status.getByText('The latest saved audit has no Playbook evidence.', { exact: true }).waitFor();
+  assert.equal(await panel.locator('#playbook-evidence').isVisible(), false);
+
+  await saveAudit(true);
+  await reload.click();
+  await status.filter({ hasText: 'Saved synthetic audit' }).waitFor();
+  await posture.getByText('directive expired', { exact: true }).waitFor();
+  assert.equal(await posture.locator('time[datetime="2026-11-19T14:45:00Z"]').count(), 1);
+  await checks.getByRole('row').filter({ hasText: 'PB-C01' }).getByText('UNKNOWN', { exact: true }).waitFor();
+  await panel.getByLabel('Reviewed ticket').selectOption('T-PB10-SECOND');
+  await checks.getByRole('row').filter({ hasText: 'PB-C02' }).getByText('FAIL', { exact: true }).waitFor();
+  assert.match(await panel.locator('#playbook-ticket-status').innerText(), /T-PB10-SECOND.*FAIL/);
+  await panel.getByText('Evidence digests', { exact: true }).click();
+  assert.match(await panel.locator('#playbook-digests code').last().textContent(), /^[a-f0-9]{64}$/);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth),
+    'Playbook fits desktop and mobile widths');
+}
+
 export async function verifyDesk(browser) {
   const dir = await mkdtemp(join(tmpdir(), 'desk-browser-')),
     server = await serve(0, { practiceDirectory: dir });
@@ -109,9 +177,12 @@ export async function verifyDesk(browser) {
         await page.locator('#run').click();
         await page.locator('#report').filter({ hasText: 'closed' }).waitFor();
         assert.equal(await page.locator('#symbol').textContent(), 'BIR.USD');
+        assert.equal(await page.evaluate(() => performance.getEntriesByType('resource')
+          .some(e => e.name.endsWith('/src/desk-playbook.mjs'))), false);
+        await verifyPlaybookDesk(page);
         assert.deepEqual(errors, []);
         console.log(
-          (mobile ? 'Mobile' : 'Desktop') + ' practice: stream, orders, research, exports and offline readback passed.'
+          (mobile ? 'Mobile' : 'Desktop') + ' practice: stream, orders, research, exports and offline Playbook readback passed.'
         );
       } finally {
         await ctx.close();
