@@ -52,10 +52,13 @@ export async function mountAudit(panel) {
   const el = id => panel.querySelector('#audit-' + id);
   const store = auditStore(new IndexedDBAdapter({ databaseName:baseId }));
   let { revision, pack } = await store.latest();
-  if (!pack) {
+  async function baseFixture() {
     const response = await fetch('./src/audit-fixture.json');
     if (!response.ok) throw Error('Audit fixture unavailable');
-    const input = await response.json();
+    return response.json();
+  }
+  if (!pack) {
+    const input = await baseFixture();
     pack = { input, audit:await auditSnapshot(input) };
   }
   function render() {
@@ -66,8 +69,23 @@ export async function mountAudit(panel) {
     const facts = [['Run',input.run_id],['Equity in base currency',audit.totals.equity ?? 'UNKNOWN'],
       ['Observed at',input.evaluated_utc],['Policy revision',input.policy.revision],
       ['Rejected landing rows',audit.rowsRejected.length],['Unbound orders',audit.orphanOrders.join(', ') || 'None']];
+    if (audit.playbook) {
+      const { profile, reading, directive, directiveError, sectors } = audit.playbook;
+      facts.push(['Playbook profile', profile.name + ' · ' + profile.revision],
+        ['QQQ daily regime', reading ? reading.position + ' · ' + reading.asOfSession : 'UNKNOWN'],
+        ['Directive', directiveError ?? directive.posture]);
+      if (sectors) facts.push(['Sector tiers · ' + sectors.asOfSession,
+        sectors.rows.map(row => row.symbol + ' ' + row.tier + ' (' + row.score + ')').join(' · ')]);
+    }
     for (const decision of audit.decisions) {
       facts.push([decision.id, Object.entries(decision.checks).map(([k,v]) => k + ' ' + v).join(' · ')]);
+      if (decision.preOrder) {
+        const { checks, size, heat, dailyEntries } = decision.preOrder;
+        facts.push(...Object.entries(checks).map(([id, check]) => [id, check.state + ' · ' + check.reason]));
+        facts.push(['Maximum shares', size?.quantity ?? 'UNKNOWN'],
+          ['Filled risk', heat.filled ?? 'UNKNOWN'], ['Working risk', heat.pending ?? 'UNKNOWN'],
+          ['Daily entries', dailyEntries ?? 'UNKNOWN']);
+      }
       if (decision.flags.length) facts.push(['Flags',decision.flags.join(', ')]);
     }
     facts.push(['Audit head',audit.witness.head]);
@@ -109,6 +127,30 @@ export async function mountAudit(panel) {
   });
   el('export').onclick = () => download(pack,'local-audit.json');
   el('witness').onclick = () => download(pack.audit.witness,'audit-witness.json');
+  const fixtureLabel = document.createElement('label');
+  fixtureLabel.textContent = 'Playbook fixture';
+  const fixtureSelect = document.createElement('select');
+  for (const [value, name] of [['cloud', 'Cloud'], ['desk', 'Desk']]) {
+    const option = document.createElement('option');
+    option.value = value;
+    option.textContent = name;
+    fixtureSelect.append(option);
+  }
+  fixtureLabel.append(fixtureSelect);
+  const loadFixture = document.createElement('button');
+  loadFixture.type = 'button';
+  loadFixture.textContent = 'Load playbook fixture';
+  loadFixture.onclick = async () => {
+    el('files').disabled = true;
+    try {
+      const { playbookFixture } = await import('./playbook-fixture.mjs');
+      const input = await playbookFixture(await baseFixture(), fixtureSelect.value);
+      el('input').value = JSON.stringify(input, null, 2);
+      el('feedback').textContent = 'Fixture loaded. Import the run to evaluate and save the evidence.';
+    } catch (error) { el('feedback').textContent = error.message; }
+    finally { el('files').disabled = false; }
+  };
+  el('files').querySelector('label[for="audit-input"]').before(fixtureLabel, loadFixture);
   render();
   el('files').disabled = false;
 }

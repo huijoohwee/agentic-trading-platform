@@ -1,0 +1,79 @@
+{
+  "source": {
+    "url": "https://trading-playbook-j692pppjg7l.qoder.website/",
+    "checkedOn": "2026-11-13",
+    "sha256": "0f57b242ab4251b661ae4a4f386e163f5ecb3a38652927651d00e01a6a818567"
+  },
+  "profiles": {
+    "cloud": {
+      "name": "AA Trading v6 / Portfolio v3",
+      "revision": "cloud-2026-11-13",
+      "keys": {
+        "entryRiskPct": {"value": [0.5, 1], "section": "Entry discipline"},
+        "optionRiskBasis": {"value": "full-premium", "section": "Rules to reconcile"},
+        "dailyEntries": {"value": 2, "section": "Entry discipline"},
+        "dailyOrders": {"value": null, "section": "Rules to reconcile"},
+        "exposurePct": {"value": {"FULL": 100, "CAUTIOUS": 75, "DEFENSE": 50, "CASH": 25}, "section": "Market regime"},
+        "cautiousRiskMultiplier": {"value": 0.5, "section": "Market regime"},
+        "topIdeaPct": {"value": [12, 15], "section": "Rules to reconcile"},
+        "maxPositionPct": {"value": null, "section": "Rules to reconcile"},
+        "symbolPct": {"value": null, "section": "Rules to reconcile"},
+        "sectorPct": {"value": {"STRONG": 30, "NEUTRAL": 25, "WEAK": 0}, "section": "Sector strength"},
+        "heatPct": {"value": 6, "section": "Entry discipline"},
+        "priceAbove": {"value": 10, "section": "Entry discipline"},
+        "preferredPriceAbove": {"value": 50, "section": "Entry discipline"},
+        "averageDailyVolume": {"value": 1000000, "section": "Entry discipline"},
+        "salesGrowthPct": {"value": 25, "section": "Entry discipline"},
+        "minMarketCap": {"value": null, "section": "Rules to reconcile"},
+        "riskOffLongs": {"value": null, "section": "Rules to reconcile"},
+        "weakSectorShorts": {"value": null, "section": "Rules to reconcile"},
+        "stopBasisStock": {"value": null, "section": "Rules to reconcile"},
+        "dailyLoss": {"value": {"pct": 2, "inclusive": false}, "section": "Exits and protection"},
+        "peakDrawdown": {"value": {"pct": 10, "inclusive": false}, "section": "Exits and protection"},
+        "multiAssetExposure": {"value": null, "section": "Rules to reconcile"},
+        "noChasingDistance": {"value": null, "section": "Terms still need exact thresholds"},
+        "extension": {"value": null, "section": "Terms still need exact thresholds"},
+        "choppy": {"value": null, "section": "Terms still need exact thresholds"},
+        "tighterStops": {"value": null, "section": "Terms still need exact thresholds"},
+        "shortProfitSchedule": {"value": null, "section": "Terms still need exact thresholds"}
+      }
+    },
+    "desk": {
+      "name": "Competition Desk SOP",
+      "revision": "desk-2026-11-13",
+      "keys": {
+        "entryRiskPct": {"value": 0.75, "section": "Rules to reconcile"},
+        "optionRiskBasis": {"value": "entry-to-stop-times-multiplier", "section": "Rules to reconcile"},
+        "dailyEntries": {"value": 3, "section": "Rules to reconcile"},
+        "dailyOrders": {"value": 10, "section": "Rules to reconcile"},
+        "exposurePct": {"value": 85, "section": "Rules to reconcile"},
+        "cautiousRiskMultiplier": {"value": null, "section": "Rules to reconcile"},
+        "topIdeaPct": {"value": null, "section": "Rules to reconcile"},
+        "maxPositionPct": {"value": 12, "section": "Rules to reconcile"},
+        "symbolPct": {"value": 40, "section": "Rules to reconcile"},
+        "sectorPct": {"value": null, "section": "Rules to reconcile"},
+        "heatPct": {"value": null, "section": "Rules to reconcile"},
+        "priceAbove": {"value": 1, "section": "Rules to reconcile"},
+        "preferredPriceAbove": {"value": null, "section": "Rules to reconcile"},
+        "averageDailyVolume": {"value": null, "section": "Rules to reconcile"},
+        "salesGrowthPct": {"value": null, "section": "Rules to reconcile"},
+        "minMarketCap": {"value": 500000000, "section": "Rules to reconcile"},
+        "riskOffLongs": {"value": false, "section": "Rules to reconcile"},
+        "weakSectorShorts": {"value": "half-size", "section": "Rules to reconcile"},
+        "stopBasisStock": {"value": "close", "section": "Exits and protection"},
+        "dailyLoss": {"value": {"pct": 2, "inclusive": true}, "section": "Exits and protection"},
+        "peakDrawdown": {"value": {"pct": 10, "inclusive": true}, "section": "Exits and protection"},
+        "multiAssetExposure": {"value": null, "section": "Rules to reconcile"},
+        "noChasingDistance": {"value": null, "section": "Terms still need exact thresholds"},
+        "extension": {"value": null, "section": "Terms still need exact thresholds"},
+        "choppy": {"value": null, "section": "Terms still need exact thresholds"},
+        "tighterStops": {"value": null, "section": "Terms still need exact thresholds"},
+        "shortProfitSchedule": {"value": null, "section": "Terms still need exact thresholds"}
+      }
+    }
+  },
+  "entryRules": {
+    "earningsTradingDays": {"value": 2, "section": "Entry discipline"},
+    "weakSectorException": {"value": {"relativeReturnPct": 10, "reclaimSessions": 3, "riskMultiplier": 0.5, "allocationPct": 6}, "section": "Sector strength"}
+  }
+}

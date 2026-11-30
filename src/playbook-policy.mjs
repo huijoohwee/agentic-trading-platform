@@ -1,0 +1,17 @@
+import pack from './playbook-policy.json' with { type: 'json' };
+import { canonical, digest } from './rules.mjs';
+
+export const playbookProfileIds = Object.freeze(Object.keys(pack.profiles));
+export const policyValue = (profile, key) => profile.keys[key]?.value ?? null;
+
+export async function playbookProfile(id) {
+  if (!playbookProfileIds.includes(id)) throw Error('Choose the cloud or desk playbook profile');
+  const profile = structuredClone({ schema: 'playbook-policy/v1', id, source: pack.source,
+    ...pack.profiles[id], keys: { ...pack.profiles[id].keys, ...pack.entryRules } });
+  return { ...profile, digest: await digest(canonical(profile)) };
+}
+
+export const playbookSetupNames = Object.freeze([
+  'Reversal Extension', 'Wedge Pop', 'EMA Crossback', 'Base n’ Break', 'CAN SLIM breakout',
+  'Buyable gap-up', 'Ignite Bar', 'Volatility contraction',
+]);
