@@ -32,6 +32,12 @@ export const referenceDataTools = Object.freeze({
   'read.historical-info': 'quote_historical_info',
 });
 
+export const searchDiscoveryTools = Object.freeze({
+  'read.community-search': 'quote_community_search',
+  'read.search-hot-stocks': 'quote_search_hot_stocks',
+  'read.search-hot-topics': 'quote_search_hot_topics',
+});
+
 export const rankingNames = Object.freeze(['top-movers', 'us-pre-market', 'us-after-hours', 'us-overnight',
   'period-change', 'dividend', 'high-dividend-soe', 'earnings-beat', 'short-selling']);
 export const rankingTools = Object.freeze(Object.fromEntries(rankingNames.map(name =>

@@ -166,6 +166,21 @@ function validateSearchQuote(rows) {
     if (Object.hasOwn(row, 'stock_id')) exactIdentifier(row.stock_id);
   }
 }
+const communityContentTypes = new Set(['FEED', 'TOPIC', 'LIVE']);
+function validateCommunitySearch(rows) {
+  for (const row of rows) {
+    check(communityContentTypes.has(row.community_type), 'Invalid saved community type.');
+    earningsWhole(row.publish_time, 0, 8640000000000000, 'Invalid saved community publication clock.');
+  }
+}
+function validateSearchHotStocks(rows) {
+  for (const row of rows) {
+    check(typeof row.code === 'string' && row.code.length <= 128 && /^[A-Z0-9_]+\.[A-Za-z0-9_.-]+$/.test(row.code),
+      'Invalid saved hot-stock symbol.');
+    check(typeof row.sec_type === 'string' || Number.isSafeInteger(row.sec_type) && row.sec_type >= 0 && row.sec_type <= 2147483647,
+      'Invalid saved security type.');
+  }
+}
 function validateStockBasicInfo(rows) {
   const codes = rows.map(row => row.code);
   check(new Set(codes).size === rows.length, 'Duplicate stock-basicinfo symbol.');
@@ -550,6 +565,8 @@ export async function readResearchPage(file) {
   const symbol = operation === 'read.historical-info' ? marketSymbol ?? rows[0]?.symbol : marketSymbol;
   check(symbol == null || typeof symbol === 'string' && symbol.length <= 128);
   if (operation === 'read.search-quote') validateSearchQuote(rows);
+  if (operation === 'read.community-search') validateCommunitySearch(rows);
+  if (operation === 'read.search-hot-stocks') validateSearchHotStocks(rows);
   if (operation === 'read.stock-basicinfo') validateStockBasicInfo(rows);
   if (operation === 'read.historical-info') validateHistoricalInfo(rows, symbol);
   if (operation === 'read.stock-buybacks') rows.forEach(validateBuybackRow);

@@ -328,6 +328,30 @@ export async function verifySavedResearch(page, calendar) {
       event.unit, '5', '1781784000', '1', '9007199254740991', 'next/3'])
       await view.getByText(value, { exact: true }).first().waitFor();
   }
+  const community = { id: 'community-1', community_type: 'FEED', title: 'Fixture AI discussion', publish_time: 1799999999000,
+    url: 'https://example.com/community/1', cover_image: 'https://example.com/cover/1.png' };
+  await select({ status: 'OK', ledger_revision: 2, provenance: { source: 'PROVIDER', provider: 'community-fixture', operation: 'read.community-search' },
+    data: { at: 1800000000000, source: 'AUTHENTICATED_ADAPTER', rows: [community], decimals: [{}] } });
+  await view.locator('summary').filter({ hasText: community.title }).click();
+  for (const value of [community.id, community.community_type, String(community.publish_time), community.url, community.cover_image])
+    await view.getByText(value, { exact: true }).waitFor();
+  const hotStocks = [
+    { code: 'US.TSLA', market: 'HK', name: 'Tesla', sc_name: '特斯拉', tc_name: '特斯拉', sec_type: 0 },
+    { code: 'HK.00700', market: 'US', name: 'Tencent', sc_name: '腾讯控股', tc_name: '騰訊控股', sec_type: 'EQUITY' },
+  ];
+  await select({ status: 'OK', ledger_revision: 2, provenance: { source: 'PROVIDER', provider: 'hot-stocks-fixture', operation: 'read.search-hot-stocks' },
+    data: { at: 1800000000000, source: 'AUTHENTICATED_ADAPTER', rows: hotStocks, decimals: [{}, {}] } });
+  await view.locator('summary').filter({ hasText: 'US.TSLA' }).click();
+  await view.getByText('HK', { exact: true }).waitFor();
+  await view.getByText('0', { exact: true }).waitFor();
+  await view.locator('summary').filter({ hasText: 'HK.00700' }).click();
+  await view.getByText('US', { exact: true }).waitFor();
+  await view.getByText('EQUITY', { exact: true }).waitFor();
+  const hotTopic = { item_id: 'topic-1', text: 'Fixture trending topic', hot_value: '9007199254740993.1000', url_scheme: 'moomoo://topic/1' };
+  await select({ status: 'OK', ledger_revision: 2, provenance: { source: 'PROVIDER', provider: 'hot-topics-fixture', operation: 'read.search-hot-topics' },
+    data: { at: 1800000000000, source: 'AUTHENTICATED_ADAPTER', rows: [hotTopic], decimals: [{}] } });
+  await view.locator('summary').filter({ hasText: hotTopic.text }).click();
+  for (const value of [hotTopic.item_id, hotTopic.hot_value, hotTopic.url_scheme]) await view.getByText(value, { exact: true }).waitFor();
   await select({ ...calendar, eps_actual: 0 });
   await view.getByText(/calendar fixture checksum does not match/).waitFor();
   assert.equal(await view.getByText('9007199254740993', { exact: true }).count(), 0);

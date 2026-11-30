@@ -1,6 +1,6 @@
 import { publicRoutes } from 'agentic-gateway/connectors/moomoo-coverage';
 import { marketRestRoutes, describeMoomooArk, describeMoomooResearch } from 'agentic-gateway/connectors/moomoo-market-rest';
-import { arkTools, ipoRegions, regionalIpoTools, rankingNames, rankingTools, referenceDataTools, researchRestTools, researchTools, sessionTools } from './moomoo-research-tools.mjs';
+import { arkTools, ipoRegions, regionalIpoTools, rankingNames, rankingTools, referenceDataTools, researchRestTools, researchTools, searchDiscoveryTools, sessionTools } from './moomoo-research-tools.mjs';
 import { captureMapping } from './provider-capture.mjs';
 // Evidence-led moomoo OpenAPI feature-family coverage. Each entry pins the imported documentation
 // source (path + on-disk SHA-256), the listed MCP tool names (see each route for evidence), the proposed semantic read operations, the outbound transport and an honest status.
@@ -42,6 +42,12 @@ export const providerCoverage = Object.freeze([
      source('api/quote/basic-data/stock-basicinfo.md', 'ec6ccf323a4e60d87d7dbb210426bc33e63f57b2fc7174bec8b2e4986d3ee52e'),
      source('api/quote/basic-data/quote-historical-info.md', '07376f3239b75d969cb7c37aea9f5bcd83a09616c59cf48f909eb4890d7ca2b3')],
     'Signed local fixtures cover keyword search, bounded multi-symbol basic info and symbol/date historical lookup. Search and historical lookup are REST-only; stock basic info also has a reviewed MCP argument and projection binding.'),
+  family('search-discovery', 'Community and trending search', 'mapped', 'MCP+REST',
+    Object.keys(searchDiscoveryTools), ['quote_community_search'],
+    [source('api/quote/basic-data/community-search.md', 'f433ca7ef88065c50eddba311a32e3247285fb7c25bf72c9d593d6e377c84ac0'),
+     source('api/quote/basic-data/search-hot-stocks.md', '1dc8f3facf610ce8beee7374f2259aa6e1f932ccb3916cfe2498a9d3d9ff5c2d'),
+     source('api/quote/basic-data/search-hot-topics.md', 'de5f87fb8c55b947bdfedca97e1cf33aac4e05f88bff735a80a312a49b335e31')],
+    'Signed local fixtures cover community search over REST and MCP plus REST-only trending stocks and topics. Provider URLs remain display text, hot-topic heat remains exact text, mixed security types are preserved, and no selector-to-market-prefix mapping is inferred.'),
   family('calendar', 'Earnings calendar', 'mapped', 'REST',
     ['read.calendar'], [],
     [source('api/quote/calendar/earnings-calendar.md', '36da3343d16f677f29c49f8194f6c645b5ce273bda0ccc2a1c442c8f29bf4bc2')],
@@ -269,6 +275,8 @@ const valuationMcpNames = new Set(['quote_valuation_plate_stock_list']);
 const calendarMcpNames = new Set(['quote_economic_calendar_hot', 'quote_economic_calendar_search']);
 const referenceMcpNames = new Set(['quote_stock_basicinfo']);
 const referenceMcpEvidence = Object.freeze({ quote_stock_basicinfo: 'Signed local stock-basicinfo MCP fixture' });
+const searchDiscoveryMcpNames = new Set(['quote_community_search']);
+const searchDiscoveryMcpEvidence = Object.freeze({ quote_community_search: 'Signed local community-search MCP fixture' });
 const valuationCalendarMcpEvidence = Object.freeze({
   quote_valuation_plate_stock_list: 'Signed local plate-stocks MCP fixture',
   quote_economic_calendar_hot: 'Signed local economic-calendar-hot MCP fixture',
@@ -300,6 +308,9 @@ const reviewedRest = new Map([
   ['GET /api/v1.0/quote/search-quote', marketFixture('Keyword-selected security identities, security type, optional exact stock identifier and page size 1–100')],
   ['POST /api/v1.0/quote/stock-basicinfo', marketFixture('Requested security identities, lot size, listing date, exact stock identifier, suspension and contract fields, nullable contract size and optional localized names, exchange and owner')],
   ['GET /api/v1.0/quote/{symbol}/historical-info', marketFixture('Input-bound symbol and market date, source code, exchange and names with optional listing and delisting clocks')],
+  ['GET /api/v1.0/quote/community-search', marketFixture('Keyword-selected community FEED, TOPIC or LIVE items with provider identity, title, Unix-millisecond publication clock, URL and cover-image text; page size 1–50')],
+  ['GET /api/v1.0/quote/search-hot-stocks', marketFixture('Provider market-prefixed security codes, reported market and localized names, and string or integer security type; market selector 1–32 characters and count 1–50, with no inferred selector-to-prefix mapping')],
+  ['GET /api/v1.0/quote/search-hot-topics', marketFixture('Provider topic identity, display text, exact heat-value text and URL-scheme text; local bound of 100 rows')],
   ['POST /api/v1.0/quote/stock-quote', marketFixture('Source quote price and representation, market date, Unix milliseconds, shares and turnover')],
   ['POST /api/v1.0/quote/order-book', marketFixture('Per-exchange book, source size, scaled size, order count and exchange time in Unix milliseconds')],
   ['GET /api/v1.0/quote/{symbol}/rt-ticker', marketFixture('Exact trade sequence, source price, raw and scaled volume, session and Unix milliseconds')],
@@ -421,6 +432,7 @@ function disposition(methodPath, topic, name) {
   }
   if (name === 'quote_stock_screen' && methodPath === screenPath) return ['mapped', 'quote:read', stockScreenEvidence.evidence];
   if (referenceMcpNames.has(name) && reviewedRest.has(methodPath)) return ['mapped', 'quote:read', referenceMcpEvidence[name]];
+  if (searchDiscoveryMcpNames.has(name) && reviewedRest.has(methodPath)) return ['mapped', 'quote:read', searchDiscoveryMcpEvidence[name]];
   if (sessionMcpNames.has(name) && reviewedRest.has(methodPath)) return ['mapped', 'quote:read', 'Signed local session MCP fixture'];
   if (capitalMcpNames.has(name) && reviewedRest.has(methodPath)) return ['mapped', 'quote:read', 'Signed local capital MCP fixture'];
   if (consensusMcpNames.has(name) && reviewedRest.has(methodPath)) return ['mapped', 'quote:read', 'Signed local analyst-consensus MCP fixture'];
@@ -452,7 +464,7 @@ export function routeInventory(catalog) {
     const methodPath = name ? sources[0].http : label;
     const [status, scope, evidence] = disposition(methodPath, transport === 'Push' ? label : null, name);
     const units = transport === 'REST' ? (reviewedRest.get(methodPath) ?? simulationRoutes.get(methodPath))?.units
-      : name === 'quote_stock_screen' ? stockScreenEvidence.units : (researchMcpNames.has(name) || sessionMcpNames.has(name) || referenceMcpNames.has(name) || capitalMcpNames.has(name) || consensusMcpNames.has(name) || corporateMcpNames.has(name) || financialMcpNames.has(name) || valuationMcpNames.has(name) || calendarMcpNames.has(name)) ? reviewedRest.get(methodPath)?.units : undefined;
+      : name === 'quote_stock_screen' ? stockScreenEvidence.units : (researchMcpNames.has(name) || sessionMcpNames.has(name) || referenceMcpNames.has(name) || searchDiscoveryMcpNames.has(name) || capitalMcpNames.has(name) || consensusMcpNames.has(name) || corporateMcpNames.has(name) || financialMcpNames.has(name) || valuationMcpNames.has(name) || calendarMcpNames.has(name)) ? reviewedRest.get(methodPath)?.units : undefined;
     return { ...route, status, scope, evidence, units: units ?? 'See source field definitions' };
   });
 }
