@@ -154,6 +154,7 @@ export async function assemble({ devDocumentPolicy } = {}) {
     'practice-account','practice-defaults','practice-cache','predictions','desk','desk-panels','desk-session'].map(name=>'src/'+name+'.mjs'), 'web/index.html', 'web/journal.css', 'src/browser.mjs', 'src/coverage-page.mjs', 'src/offline-shell.mjs', 'src/dashboard.mjs', 'src/rules.mjs', 'src/tickets.mjs', 'src/fixture.json',
     ...['playbook-policy', 'playbook-history', 'regime', 'sector-strength', 'playbook-checks', 'playbook-risk', 'playbook-fixture'].map(name => 'src/' + name + '.mjs'),
     ...['position-ledger', 'exit-advisor', 'kill-switch', 'playbook-management', 'playbook-management-fixture'].map(name => 'src/' + name + '.mjs'),
+    ...['monitoring-cycle', 'playbook-monitoring-fixture'].map(name => 'src/' + name + '.mjs'),
     ...['setup-input', 'setups', 'setup-fixtures'].map(name => 'src/' + name + '.mjs'),
     'src/playbook-policy.json',
     'src/audit-view.mjs', 'src/local-audit.mjs', 'src/landing.mjs', 'src/audit-fixture.json',

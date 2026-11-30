@@ -76,6 +76,14 @@ export async function mountAudit(panel) {
         ['Directive', directiveError ?? directive.posture]);
       if (sectors) facts.push(['Sector tiers · ' + sectors.asOfSession,
         sectors.rows.map(row => row.symbol + ' ' + row.tier + ' (' + row.score + ')').join(' · ')]);
+      const monitoring = audit.playbook.monitoring;
+      if (monitoring) {
+        const { state, reason, heartbeat, ageSeconds, maxAgeSeconds, alert, ownerDecisions } = monitoring;
+        facts.push(['Monitoring watchdog', state + ' · ' + reason],
+          ['Heartbeat', heartbeat ? heartbeat.checkedAt + ' · ' + ageSeconds + ' s old · ' + maxAgeSeconds + ' s maximum' : 'Unavailable']);
+        if (alert) facts.push(['Operator alert', 'New entries blocked. ' + alert.protection]);
+        facts.push(['Monitoring owner decisions', ownerDecisions.join(' · ')]);
+      }
       const management = audit.playbook.management;
       if (management) {
         const { killSwitch, positions, protection, ownerDecisions } = management;
@@ -149,7 +157,8 @@ export async function mountAudit(panel) {
   fixtureLabel.textContent = 'Playbook fixture';
   const fixtureSelect = document.createElement('select');
   for (const [value, name] of [['cloud', 'Cloud'], ['desk', 'Desk'],
-    ['cloud-pb5', 'Cloud position management'], ['desk-pb5', 'Desk position management']]) {
+    ['cloud-pb5', 'Cloud position management'], ['desk-pb5', 'Desk position management'],
+    ['fresh-pb7', 'Current monitoring heartbeat'], ['stale-pb7', 'Stale monitoring heartbeat']]) {
     const option = document.createElement('option');
     option.value = value;
     option.textContent = name;
@@ -162,11 +171,19 @@ export async function mountAudit(panel) {
   loadFixture.onclick = async () => {
     el('files').disabled = true;
     try {
-      const [profile, management] = fixtureSelect.value.split('-');
+      const [choice, slice] = fixtureSelect.value.split('-');
       const base = await baseFixture();
-      const input = management
-        ? await (await import('./playbook-management-fixture.mjs')).playbookManagementFixture(base, profile)
-        : await (await import('./playbook-fixture.mjs')).playbookFixture(base, profile);
+      let input;
+      if (slice === 'pb7') {
+        const { playbookMonitoringFixture } = await import('./playbook-monitoring-fixture.mjs');
+        input = await playbookMonitoringFixture(base, choice);
+      } else if (slice === 'pb5') {
+        const { playbookManagementFixture } = await import('./playbook-management-fixture.mjs');
+        input = await playbookManagementFixture(base, choice);
+      } else {
+        const { playbookFixture } = await import('./playbook-fixture.mjs');
+        input = await playbookFixture(base, choice);
+      }
       el('input').value = JSON.stringify(input, null, 2);
       el('feedback').textContent = 'Fixture loaded. Import the run to evaluate and save the evidence.';
     } catch (error) { el('feedback').textContent = error.message; }
