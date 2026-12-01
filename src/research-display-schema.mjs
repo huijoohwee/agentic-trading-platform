@@ -1,9 +1,9 @@
 import { researchMapping } from '../runtime/moomoo-research.mjs';
 import { marketRestSpecs } from '../runtime/moomoo-market-rest.mjs';
-import { describeMoomooArk, describeMoomooIpo, describeMoomooIndicators, describeMoomooOwnerPlate, describeMoomooRanking, describeMoomooResearch, describeMoomooRtData, describeMoomooValuation, describeMoomooCalendar } from 'agentic-gateway/connectors/moomoo-market-rest';
+import { describeMoomooArk, describeMoomooIpo, describeMoomooIndicators, describeMoomooMarketSnapshot, describeMoomooOwnerPlate, describeMoomooRanking, describeMoomooResearch, describeMoomooRtData, describeMoomooValuation, describeMoomooCalendar } from 'agentic-gateway/connectors/moomoo-market-rest';
 import { describeMoomooReferenceData } from 'agentic-gateway/connectors/moomoo-reference-data';
 import { describeMoomooSearchDiscovery } from 'agentic-gateway/connectors/moomoo-search-discovery';
-import { arkTools, indicatorTools, rankingTools, regionalIpoTools, referenceDataTools, researchRestTools, rtDataTools, searchDiscoveryTools } from './moomoo-research-tools.mjs';
+import { arkTools, indicatorTools, marketSnapshotTools, rankingTools, regionalIpoTools, referenceDataTools, researchRestTools, rtDataTools, searchDiscoveryTools } from './moomoo-research-tools.mjs';
 import { researchRouteUnits } from './provider-coverage.mjs';
 
 // The builder seals these display fields. Dispatch definitions and Node runtime dependencies stay on the host.
@@ -74,6 +74,20 @@ function rtDataColumns() {
     ...(spec.nested && { nested: Object.fromEntries(Object.entries(spec.nested).map(([field, child]) => [field, shape(child)])) })
   });
   return shape(describeMoomooRtData());
+}
+function marketSnapshotColumns() {
+  const shape = spec => ({
+    columns: Object.keys(spec.fields),
+    ...(spec.optional?.length && { optional: spec.optional }),
+    ...(spec.text?.length && { text: spec.text }),
+    ...(spec.integers?.length && { integers: spec.integers }),
+    ...(spec.integer_text?.length && { integerText: spec.integer_text }),
+    ...(spec.booleans?.length && { booleans: spec.booleans }),
+    ...(spec.decimal_text?.length && { decimalText: spec.decimal_text }),
+    ...(spec.series_limit && { rowLimit: spec.series_limit }),
+    ...(spec.nested && { objects: Object.fromEntries(Object.entries(spec.nested).map(([field, child]) => [field, shape(child)])) })
+  });
+  return shape(describeMoomooMarketSnapshot());
 }
 function referenceDataColumns(tool) {
   const spec = describeMoomooReferenceData(tool);
@@ -155,6 +169,7 @@ const marketColumns = {
   ...Object.fromEntries(Object.entries(arkTools).map(([operation, tool]) => [operation, arkColumns(tool)])),
   ...Object.fromEntries(Object.entries(indicatorTools).map(([operation, tool]) => [operation, indicatorColumns(tool)])),
   ...Object.fromEntries(Object.entries(rtDataTools).map(([operation]) => [operation, rtDataColumns()])),
+  ...Object.fromEntries(Object.entries(marketSnapshotTools).map(([operation]) => [operation, marketSnapshotColumns()])),
   ...Object.fromEntries(Object.entries(researchRestTools).map(([operation, tool]) =>
     [operation, researchRestColumns(tool)])),
   ...Object.fromEntries(Object.entries(regionalIpoTools).map(([operation, tool]) => {

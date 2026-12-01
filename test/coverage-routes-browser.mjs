@@ -99,6 +99,7 @@ export async function verifyRouteViews(page) {
     ['Japan fiscal performance progress and revisions', ['read.jp-performance-progress', 'read.jp-performance-revised']],
     ['Owner plate', ['read.owner-plate']],
     ['Realtime intraday rt-data', ['read.rt-data']],
+    ['Market snapshot batch', ['read.market-snapshot']],
     ['Indicator backtest and polarity', ['read.indicator-backtest', 'read.indicator-polarity']],
     ['Macro indicator directory', ['read.macro', 'read.economic-calendar', 'read.economic-calendar-hot', 'read.economic-calendar-search']],
     ['Historical valuation ratios', ['read.valuation', 'read.plate-stocks']],
@@ -202,6 +203,15 @@ export async function verifyRouteViews(page) {
     await routes.getByRole('cell', { name: label, exact: true }).click();
     await routes.getByText('quote:read · ' + evidence).waitFor();
     await routeDetail.getByText('Current-day session sections with exact OHLC and turnover decimal text, millisecond point clocks, raw integer volume, volume precision and exact scaled volume; at most 24 unique sections, 5000 points per section and 12000 total points; empty sections and results preserved', { exact: true }).waitFor();
+  }
+  for (const [label, evidence] of [
+    ['POST /api/v1.0/quote/snapshot', 'Signed local market REST fixture'],
+    ['quote_market_snapshot', 'Signed local market-snapshot MCP fixture'],
+  ]) {
+    await routes.getByRole('searchbox', { name: 'Route or tool', exact: true }).fill(label);
+    await routes.getByRole('cell', { name: label, exact: true }).click();
+    await routes.getByText('quote:read · ' + evidence).waitFor();
+    await routeDetail.getByText('1–400 unique requested symbols; exact decimal and integer text; nested futures and event-contract objects plus legacy top-level futures fields; empty and partial valid results preserved; duplicate or unrequested rows refused', { exact: true }).waitFor();
   }
   for (const slug of ['indicator-backtest', 'indicator-polarity']) {
     const rest = 'GET /api/v1.0/quote/{symbol}/' + slug;

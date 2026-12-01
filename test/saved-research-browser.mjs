@@ -256,6 +256,30 @@ export async function verifySavedResearch(page, calendar) {
   await view.getByText('No rows on this page', { exact: true }).waitFor();
   await selectRtData([]);
   await view.getByText('No rows on this page', { exact: true }).waitFor();
+  const snapshotRow = { symbol: 'HK.00700', code: 'HK.00700', name: 'TENCENT', update_time: 1792915200,
+    data_date: '2026-11-24', last_price: '9007199254740993.100000000000000001', open_price: '484.000',
+    high_price: '484.500', low_price: '483.750', prev_close_price: '481.600',
+    volume: '9007199254740993', turnover: '656062000.000000000000000001', suspension: false,
+    future_last_settle_price: '481.625000000000000001', future_position: '9007199254740993',
+    future_position_change: '-9007199254740993',
+    future_ex_data: { last_settle_price: '481.625000000000000001', position: '9223372036854775807',
+      position_change: '-9223372036854775808' },
+    event_contract_ex_data: { settle_result: 0, settle_value: '0.000000000000000001', settle_time: 1792915200,
+      open_interest: '9007199254740993', liquidity: '42' } };
+  const selectSnapshot = rows => select({ status: 'OK', ledger_revision: 2,
+    provenance: { source: 'PROVIDER', provider: 'snapshot-fixture', operation: 'read.market-snapshot' },
+    data: { at: 1800000000000, source: 'AUTHENTICATED_ADAPTER', market: { code_list: ['HK.00700', 'US.AAPL'] },
+      rows, decimals: rows.map(() => ({})) } });
+  await selectSnapshot([snapshotRow]);
+  await view.getByText('Local file · read.market-snapshot · origin unverified', { exact: true }).waitFor();
+  await view.getByText('Rows 1–1 of 1', { exact: true }).waitFor();
+  await view.locator('summary').filter({ hasText: 'HK.00700' }).click();
+  for (const value of [snapshotRow.last_price, snapshotRow.volume, snapshotRow.future_last_settle_price,
+    snapshotRow.future_ex_data.last_settle_price, snapshotRow.future_ex_data.position,
+    snapshotRow.future_ex_data.position_change, snapshotRow.event_contract_ex_data.open_interest])
+    await view.getByText(value, { exact: true }).first().waitFor();
+  await selectSnapshot([]);
+  await view.getByText('No rows on this page', { exact: true }).waitFor();
   const backtest = { symbol: 'US.AAPL', indicator_id: 7, polarity: 'OVER_BOUGHT', period: 'MINUTE_1',
     occurs_total: 12, occurs_up: 8, occurs_down: 4, probability_up: '66.666666666666666667',
     probability_down: '33.333333333333333333', avg_change_pct: '1.234567890123456789',

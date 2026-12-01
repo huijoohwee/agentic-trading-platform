@@ -344,6 +344,44 @@ function validateRtData(rows, symbol) {
   }
 }
 
+function snapshotIntegerText(value, signed = false) {
+  check(typeof value === 'string' && (signed ? /^-?\d+$/ : /^\d+$/).test(value), 'Invalid saved snapshot integer text.');
+  const number = BigInt(value);
+  check(number >= (signed ? -9223372036854775808n : 0n) && number <= 9223372036854775807n,
+    'Invalid saved snapshot integer range.');
+}
+function validateSnapshotNumbers(row, schema) {
+  for (const key of schema.integers ?? []) if (Object.hasOwn(row, key))
+    check(Number.isSafeInteger(row[key]) && row[key] >= 0, 'Invalid saved snapshot integer.');
+  for (const key of schema.decimalText ?? []) if (Object.hasOwn(row, key))
+    check(revenueDecimal(row[key]), 'Invalid saved snapshot decimal.');
+  for (const key of schema.integerText ?? []) if (Object.hasOwn(row, key))
+    snapshotIntegerText(row[key], key.endsWith('_change'));
+  for (const [key, child] of Object.entries(schema.objects ?? {})) if (Object.hasOwn(row, key))
+    validateSnapshotNumbers(row[key], child);
+}
+function validateMarketSnapshot(rows, codeList) {
+  check(Array.isArray(codeList) && codeList.length >= 1 && codeList.length <= 400, 'Invalid saved snapshot request.');
+  codeList.forEach(savedSymbol);
+  check(new Set(codeList).size === codeList.length, 'Duplicate saved snapshot request symbol.');
+  check(rows.length <= 400, 'Too many saved snapshot rows.');
+  const requested = new Set(codeList), seen = new Set(), schema = researchDisplaySchema['read.market-snapshot'];
+  for (const row of rows) {
+    check(object(row), 'Invalid saved snapshot row.');
+    savedSymbol(row.symbol);
+    savedSymbol(row.code);
+    check(row.symbol === row.code, 'A saved snapshot row has mismatched symbols.');
+    check(requested.has(row.code), 'A saved snapshot row was not requested.');
+    check(!seen.has(row.code), 'Duplicate saved snapshot row.');
+    seen.add(row.code);
+    check(/^\d{4}-\d{2}-\d{2}$/.test(row.data_date), 'Invalid saved snapshot market date.');
+    const millis = Date.parse(row.data_date + 'T00:00:00Z');
+    check(Number.isFinite(millis) && new Date(millis).toISOString().slice(0, 10) === row.data_date,
+      'Invalid saved snapshot market date.');
+    validateSnapshotNumbers(row, schema);
+  }
+}
+
 const estimatePeriodTypes = new Set(['AUTO', 'QUARTERLY', 'SEMI_ANNUAL', 'ANNUAL']);
 const estimateSuffixes = Object.freeze({ QUARTERLY: /^Q[1-4]$/, SEMI_ANNUAL: /^H[12]$/, ANNUAL: /^FY$/ });
 function validateFinancialEstimates(rows, symbol) {
@@ -678,6 +716,7 @@ export async function readResearchPage(file) {
   if (operation === 'read.financial-estimates') validateFinancialEstimates(rows, symbol);
   if (operation === 'read.owner-plate') validateOwnerPlate(rows, symbol);
   if (operation === 'read.rt-data') validateRtData(rows, symbol);
+  if (operation === 'read.market-snapshot') validateMarketSnapshot(rows, data.market?.code_list);
   if (operation === 'read.indicator-backtest') validateIndicatorBacktest(rows, symbol);
   if (operation === 'read.indicator-polarity') validateIndicatorPolarity(rows, symbol);
   if (operation === 'read.plate-stocks') validatePlateStocks(rows);

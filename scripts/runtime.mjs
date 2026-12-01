@@ -120,7 +120,7 @@ export async function runtimeCommand(args) {
           ...(result.market_attestation && { market_attestation: result.market_attestation }),
           ...(result.pagination && { pagination: result.pagination }),
           ...(Object.hasOwn(result, 'last_valid_time_ms') && { last_valid_time_ms: result.last_valid_time_ms }),
-          ...(result.account ? { account: result.account } : { market: { venue: 'provider', symbol: inputs.symbol ?? null, marketType: inputs.marketType ?? 'spot', frame: inputs.frame ?? null } }),
+          ...(result.account ? { account: result.account } : { market: { venue: 'provider', symbol: inputs.symbol ?? null, marketType: inputs.marketType ?? 'spot', frame: inputs.frame ?? null, ...(operation === 'read.market-snapshot' ? { code_list: inputs.code_list } : {}) } }),
           cost: result.cost, digest: result.digest };
       }]));
       function streamReader(capability) {
