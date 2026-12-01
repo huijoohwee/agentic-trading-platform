@@ -1,6 +1,7 @@
 import fieldRegister from 'agentic-gateway/connectors/moomoo-fields.json' with { type: 'json' };
-import { arkTools, indicatorTools, rankingTools, regionalIpoTools, researchRestTools, researchTools, referenceDataTools, rtDataTools, searchDiscoveryTools, sessionTools } from '../src/moomoo-research-tools.mjs';
+import { arkTools, indicatorTools, marketSnapshotTools, rankingTools, regionalIpoTools, researchRestTools, researchTools, referenceDataTools, rtDataTools, searchDiscoveryTools, sessionTools } from '../src/moomoo-research-tools.mjs';
 import { buildMoomooSessionArguments, buildMoomooCapitalFlowArguments, describeMoomooCapitalFlow, buildMoomooAnalystConsensusArguments, describeMoomooAnalystConsensus, buildMoomooCorporateActionsArguments, describeMoomooCorporateActions, buildMoomooFinancialsArguments, describeMoomooFinancials, buildMoomooValuationArguments, describeMoomooValuation, buildMoomooCalendarArguments, describeMoomooCalendar, buildMoomooOwnerPlateArguments, describeMoomooOwnerPlate, buildMoomooRtDataArguments, describeMoomooRtData, buildMoomooMarketRequest, projectMoomooMarketResponse, marketRestRoutes } from 'agentic-gateway/connectors/moomoo-market-rest';
+import { buildMoomooMarketSnapshotArguments, describeMoomooMarketSnapshot } from 'agentic-gateway/connectors/moomoo-market-snapshot';
 import { buildMoomooReferenceDataArguments, buildMoomooReferenceDataRequest, describeMoomooReferenceData, projectMoomooReferenceDataResponse, referenceDataRoutes } from 'agentic-gateway/connectors/moomoo-reference-data';
 import { buildMoomooSearchDiscoveryArguments, buildMoomooSearchDiscoveryRequest, describeMoomooSearchDiscovery, projectMoomooSearchDiscoveryResponse, searchDiscoveryRoutes } from 'agentic-gateway/connectors/moomoo-search-discovery';
 import { requireThat, sha } from './core.mjs';
@@ -30,6 +31,7 @@ export const marketRestSpecs = Object.fromEntries(Object.entries({
   ...referenceDataTools,
   ...searchDiscoveryTools,
   ...rtDataTools,
+  ...marketSnapshotTools,
   'read.ticker': 'quote_stock_quote', 'read.depth': 'quote_order_book',
   'read.tape': 'quote_rt_ticker', 'read.candles': 'quote_cur_kline', ...restOnly,
   'read.capital-distribution': 'quote_capital_distribution',
@@ -145,6 +147,38 @@ export function rtDataMcpArguments(spec, inputs, allowed) {
 export function validateRtDataMcpSource(source) {
   const shape = describeMoomooRtData();
   const names = new Set([...shape.decimal_text ?? [], ...Object.values(shape.nested ?? {}).flatMap(child => child.decimal_text ?? [])]);
+  const visit = value => {
+    if (value === null || typeof value !== 'object') return;
+    if (Array.isArray(value)) { value.forEach(visit); return; }
+    for (const [key, item] of Object.entries(value)) {
+      if (names.has(key) && typeof item === 'number')
+        requireThat(Number.isFinite(item) && (!Number.isInteger(item) || Number.isSafeInteger(item)), 'INVALID_PAGE');
+      visit(item);
+    }
+  };
+  visit(source);
+}
+
+const snapshotMcpProfile = 'moomoo-market-snapshot-mcp/v1';
+const snapshotMcpTools = Object.freeze({ 'read.market-snapshot': 'quote_market_snapshot' });
+export const snapshotMcpSpecs = Object.fromEntries(Object.entries(snapshotMcpTools).map(([op, tool]) => [op,
+  { profile: snapshotMcpProfile, tool, rows_path: [], pin_inputs: true, projection_digest: sha(describeMoomooMarketSnapshot()) }]));
+export const snapshotMcpMapping = { protocol: '2025-11-25', operations: snapshotMcpSpecs };
+export function isSnapshotMcp(operation, spec) {
+  return Object.hasOwn(snapshotMcpTools, operation) || Object.values(snapshotMcpTools).includes(spec.tool) || spec.profile === snapshotMcpProfile;
+}
+export function verifySnapshotMcp(operation, spec) {
+  requireThat(Object.hasOwn(snapshotMcpSpecs, operation) && sha(snapshotMcpSpecs[operation]) === sha(spec), 'INVALID_MAPPING');
+}
+export function snapshotMcpArguments(spec, inputs, allowed) {
+  const { grant, ...parameters } = inputs;
+  requireThat(allowed.name === spec.tool && allowed.inputs_digest === sha(parameters), 'SCOPE_DENIED');
+  return buildMoomooMarketSnapshotArguments(spec.tool, parameters);
+}
+export function validateSnapshotMcpSource(source) {
+  const shape = describeMoomooMarketSnapshot();
+  const names = new Set([...shape.decimal_text ?? [], ...shape.integer_text ?? [],
+    ...Object.values(shape.nested ?? {}).flatMap(child => [...child.decimal_text ?? [], ...child.integer_text ?? []])]);
   const visit = value => {
     if (value === null || typeof value !== 'object') return;
     if (Array.isArray(value)) { value.forEach(visit); return; }

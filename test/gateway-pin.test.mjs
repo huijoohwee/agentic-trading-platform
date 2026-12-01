@@ -14,14 +14,14 @@ const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 // Reviewed pin of the exact Gateway tree Trading consumes (E-57). npm seals the tarball with the lock
 // integrity; the file digests protect the installed manifest, connector and profile bytes against an
 // edited fixture, a forked revision or a local override. No network and no provider call here.
-const REVISION = '7141787481f864ad901ce2209311e5ac0601773a';
+const REVISION = 'c0ab5d12b5108db1847bc12f02b562fd5c2c205a';
 const DEP_URL = 'https://codeload.github.com/huijoohwee/agentic-gateway/tar.gz/' + REVISION;
-const LOCK_INTEGRITY = 'sha512-bFXCPRftaQnPqYcnhPlSsXjRYY5BSs5az+NhiiY5o0/llO/fCJvMXTZGQgd2gK+Dwe10tfpFbxnYAYZGLXk/bg==';
+const LOCK_INTEGRITY = 'sha512-qwJc+hJF8caoYSwK66spC04QGVVDUvUkRv2/WA+rRlwT4t99E9FuxIZjHfmUV5k/QTzY+Gb3H98HrvHA23Re9Q==';
 const INSTALLED_VERSION = '0.1.0';
 const INSTALLED_DIGESTS = {
   'transfer/record-export.mjs': '79e108308b536935f48277d956a25a76d0fa9c3fe0a90e2b63cb3645a121c5b8',
   'transfer/browser-files.mjs': '5816be9e6336695bf53e5b4d4d3019e99c1ccb18a8665783ece9471dfa52f595',
-  'package.json': '5eb23e01a237f467f594d0e2a9440b4499880eebca5f3fb6165cf2d7c57ee14c',
+  'package.json': '732e467ec573aad19c320d0de4fc8301c1794cf58a9aaf4fbf988932b3d46759',
   'connectors/moomoo-securities-history.mjs': '3006992c4c22f3add8b53ab0752ba9fbb864284b02960b5458dc14a2d70f9e2b',
   'vendor/agentic-base/record-links.mjs': '6937780170163adee7e2c356a9c7769fb0ddfe206c90497fcaa36e8b97f9f046',
   'resolver.mjs': '3beccdaaa511086434c8628edab831ad47ebe3a585c04947fc9020b7f66d4116',
@@ -35,9 +35,10 @@ const INSTALLED_DIGESTS = {
   'connectors/moomoo-rank.mjs': 'df8ceb300faf0624332de33d2efeeaf06db0bb0f949fb145cc7bd8c127985375',
   'connectors/moomoo-calendar.mjs': 'beacefcfdaa850d565001a787ee5222be556f1b2248c8af150723312c3ea7c0f',
   'connectors/moomoo-ipo.mjs': 'fb026793c3aff46d76784ec1f50bc992539babdb0af3b94662c1cd5c0bde29d6',
-  'connectors/moomoo-market-rest.mjs': '511b788fef544c18b259660b9567f4dbbfbc9c6deea5a1c81dfcb6dd278f30d4',
+  'connectors/moomoo-market-rest.mjs': '3dfebe11025388b2fe88ac609d18edf7dff9610d223cdf2b20b6a29dbecc3564',
   'connectors/moomoo-indicators.mjs': '6c4b673dd14cf82b39c69071d5bf89a7fce7c3660808234cfd4ca8733a726681',
   'connectors/moomoo-rt-data.mjs': '85c62442350f16d28f3e4b116aa2907e146ec07fd204e168691232e1bc297c28',
+  'connectors/moomoo-market-snapshot.mjs': 'c7f3e9287780d8b413657ee50ae7d540c0f435598c3317cf705cea51b67dafbe',
   'connectors/moomoo-valuation.mjs': '2420c013a425b2f8a4318fc74fbef2883c086d5ed44e169ff676db0be55e4539',
   'connectors/moomoo-analyst-consensus.mjs': 'cba686669993efd8320976e1fdf784939fc8397dbb1cb02740701efbdde02b06',
   'connectors/moomoo-corporate-actions.mjs': 'ece429e27d338a997de40bbc37a3b161b1ec7ec36ef11cb7ff8fdabff96d56d0',
@@ -78,7 +79,7 @@ test('Trading pins the exact reviewed Gateway manifest, lock and installed impor
   const installed = JSON.parse(read('node_modules/agentic-gateway/package.json'));
   assert.equal(installed.name, 'agentic-gateway');
   assert.equal(installed.version, INSTALLED_VERSION);
-  for (const key of ['.', './connectors/moomoo-coverage', './connectors/moomoo', './connectors/moomoo-stock-screen', './connectors/moomoo-market-rest', './connectors/moomoo-indicators', './connectors/moomoo-rt-data', './connectors/moomoo-reference-data', './connectors/moomoo-search-discovery', './connectors/moomoo-trade-event', './connectors/moomoo-quote-socket', './provider-profiles', './connectors/moomoo-catalog.json', './connectors/moomoo-fields.json']) {
+  for (const key of ['.', './connectors/moomoo-coverage', './connectors/moomoo', './connectors/moomoo-stock-screen', './connectors/moomoo-market-rest', './connectors/moomoo-indicators', './connectors/moomoo-rt-data', './connectors/moomoo-market-snapshot', './connectors/moomoo-reference-data', './connectors/moomoo-search-discovery', './connectors/moomoo-trade-event', './connectors/moomoo-quote-socket', './provider-profiles', './connectors/moomoo-catalog.json', './connectors/moomoo-fields.json']) {
     assert.equal(typeof installed.exports[key], 'string');
   }
   for (const rel of Object.keys(INSTALLED_DIGESTS)) guardInstalled(rel);

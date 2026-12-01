@@ -47,6 +47,10 @@ export const rtDataTools = Object.freeze({
   'read.rt-data': 'quote_rt_data',
 });
 
+export const marketSnapshotTools = Object.freeze({
+  'read.market-snapshot': 'quote_market_snapshot',
+});
+
 export const rankingNames = Object.freeze(['top-movers', 'us-pre-market', 'us-after-hours', 'us-overnight',
   'period-change', 'dividend', 'high-dividend-soe', 'earnings-beat', 'short-selling']);
 export const rankingTools = Object.freeze(Object.fromEntries(rankingNames.map(name =>

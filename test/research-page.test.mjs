@@ -59,11 +59,14 @@ test('every reviewed research mapping has named columns, units and a readable em
             avg_change_pct: '0.0000', max_up_pct: '0.0000', max_down_pct: '0.0000' }]
             : name === 'read.indicator-polarity' ? [{ symbol: 'US.AAPL', period: 'DAY_1', overall_score: '0.0000',
               update_time: at, items: [] }] : [];
-    const page = await readResearchPage(gateway(name, rows, rows.map(() => ({})), schema.paged
-      ? { pagination: { completed: true, next_cursor: null, total: 0, ...(name === 'read.candle-history' && { next_page_token: null, next_time: null }),
-          ...(name === 'read.capital-flow-history' && { next_time: null }),
-          ...(name === 'read.stock-buybacks' && { next_page_token: null }),
-          ...(['read.plate-stocks', 'read.economic-calendar-hot', 'read.economic-calendar-search'].includes(name) && { next_page_token: null }) } } : {}));
+    const page = await readResearchPage(gateway(name, rows, rows.map(() => ({})), name === 'read.market-snapshot'
+      ? { market: { code_list: ['HK.00700'] } }
+      : schema.paged
+        ? { pagination: { completed: true, next_cursor: null, total: 0, ...(name === 'read.candle-history' && { next_page_token: null, next_time: null }),
+            ...(name === 'read.capital-flow-history' && { next_time: null }),
+            ...(name === 'read.stock-buybacks' && { next_page_token: null }),
+            ...(['read.plate-stocks', 'read.economic-calendar-hot', 'read.economic-calendar-search'].includes(name) && { next_page_token: null }) } }
+        : {}));
     assert.deepEqual(page.rows, rows);
     assert.equal(page.units, schema.units);
   }

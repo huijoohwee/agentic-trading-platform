@@ -1,6 +1,6 @@
 import { publicRoutes } from 'agentic-gateway/connectors/moomoo-coverage';
 import { marketRestRoutes, describeMoomooArk, describeMoomooResearch } from 'agentic-gateway/connectors/moomoo-market-rest';
-import { arkTools, indicatorTools, ipoRegions, regionalIpoTools, rankingNames, rankingTools, referenceDataTools, researchRestTools, researchTools, rtDataTools, searchDiscoveryTools, sessionTools } from './moomoo-research-tools.mjs';
+import { arkTools, indicatorTools, ipoRegions, marketSnapshotTools, regionalIpoTools, rankingNames, rankingTools, referenceDataTools, researchRestTools, researchTools, rtDataTools, searchDiscoveryTools, sessionTools } from './moomoo-research-tools.mjs';
 import { captureMapping } from './provider-capture.mjs';
 // Evidence-led moomoo OpenAPI feature-family coverage. Each entry pins the imported documentation
 // source (path + on-disk SHA-256), the listed MCP tool names (see each route for evidence), the proposed semantic read operations, the outbound transport and an honest status.
@@ -40,6 +40,11 @@ export const providerCoverage = Object.freeze([
     Object.keys(rtDataTools), Object.values(rtDataTools),
     [source('api/quote/realtime/rt-data.md', '95670d102013cb72b562ec663159273b43c125a8abaaadb242031a3af0df4450')],
     'Signed local REST and MCP fixtures preserve current-day session sections, minute points, millisecond clocks, exact decimal text, raw integer volume, volume precision and exact scaled volume, including empty sections and empty results.'),
+  family('market-snapshot', 'Market snapshot batch', 'mapped', 'MCP+REST',
+    Object.keys(marketSnapshotTools), Object.values(marketSnapshotTools),
+    [source('api/quote/realtime/market-snapshot.md',
+      '902797f95ecd248bcf37db1d29e08bf6672dfb86aa1ee4274c6af1a9fd66a19a')],
+    'The public directory advertises quote_market_snapshot; signed local REST and MCP fixtures cover 1–400 requested symbols, exact decimal and int64-style text, nested futures and event-contract data, legacy futures fields, and valid empty or partial results. Connected hosted MCP qualification is not claimed.'),
   family('reference-data', 'Instrument search and reference data', 'mapped', 'MCP+REST',
     Object.keys(referenceDataTools), ['quote_stock_basicinfo'],
     [source('api/quote/basic-data/search-quote.md', '3b3e37a3ba00f1dee041628b8c21ce454e4a4942891596c38d72a3bc325e0efe'),
@@ -292,6 +297,8 @@ const ownerPlateMcpNames = new Set(['quote_owner_plate']);
 const ownerPlateMcpEvidence = Object.freeze({ quote_owner_plate: 'Signed local owner-plate MCP fixture' });
 const rtDataMcpNames = new Set(['quote_rt_data']);
 const rtDataMcpEvidence = Object.freeze({ quote_rt_data: 'Signed local rt-data MCP fixture' });
+const snapshotMcpNames = new Set(['quote_market_snapshot']);
+const snapshotMcpEvidence = Object.freeze({ quote_market_snapshot: 'Signed local market-snapshot MCP fixture' });
 const valuationCalendarMcpEvidence = Object.freeze({
   quote_valuation_plate_stock_list: 'Signed local plate-stocks MCP fixture',
   quote_economic_calendar_hot: 'Signed local economic-calendar-hot MCP fixture',
@@ -333,6 +340,7 @@ const reviewedRest = new Map([
   ['GET /api/v1.0/quote/{symbol}/cur-kline', marketFixture('Market-local date, OHLC, shares, turnover, percent changes, Unix milliseconds and requested candle settings')],
   ['GET /api/v1.0/quote/{symbol}/owner-plate', marketFixture('Bound symbol with sector names, plate code and plate type; optional simplified and traditional Chinese translations')],
   ['GET /api/v1.0/quote/{symbol}/rt-data', marketFixture('Current-day session sections with exact OHLC and turnover decimal text, millisecond point clocks, raw integer volume, volume precision and exact scaled volume; at most 24 unique sections, 5000 points per section and 12000 total points; empty sections and results preserved')],
+  ['POST /api/v1.0/quote/snapshot', marketFixture('1–400 unique requested symbols; exact decimal and integer text; nested futures and event-contract objects plus legacy top-level futures fields; empty and partial valid results preserved; duplicate or unrequested rows refused')],
   ['GET /api/v1.0/quote/{symbol}/indicator-backtest', marketFixture('Input-bound symbol, indicator ID, effective polarity and period; nonnegative occurrence counts; exact decimal percentage text')],
   ['GET /api/v1.0/quote/{symbol}/indicator-polarity', marketFixture('Input-bound symbol and period; exact decimal score text; millisecond update clock; at most 15 unique indicator items and at most 600 exact decimal values per item')],
   ['GET /api/v1.0/quote/{symbol}/capital-distribution', marketFixture('Native-currency inflow and outflow by trade size, update time in Unix milliseconds')],
@@ -453,6 +461,7 @@ function disposition(methodPath, topic, name) {
   if (searchDiscoveryMcpNames.has(name) && reviewedRest.has(methodPath)) return ['mapped', 'quote:read', searchDiscoveryMcpEvidence[name]];
   if (ownerPlateMcpNames.has(name) && reviewedRest.has(methodPath)) return ['mapped', 'quote:read', ownerPlateMcpEvidence[name]];
   if (rtDataMcpNames.has(name) && reviewedRest.has(methodPath)) return ['mapped', 'quote:read', rtDataMcpEvidence[name]];
+  if (snapshotMcpNames.has(name) && reviewedRest.has(methodPath)) return ['mapped', 'quote:read', snapshotMcpEvidence[name]];
   if (sessionMcpNames.has(name) && reviewedRest.has(methodPath)) return ['mapped', 'quote:read', 'Signed local session MCP fixture'];
   if (capitalMcpNames.has(name) && reviewedRest.has(methodPath)) return ['mapped', 'quote:read', 'Signed local capital MCP fixture'];
   if (consensusMcpNames.has(name) && reviewedRest.has(methodPath)) return ['mapped', 'quote:read', 'Signed local analyst-consensus MCP fixture'];
@@ -484,7 +493,7 @@ export function routeInventory(catalog) {
     const methodPath = name ? sources[0].http : label;
     const [status, scope, evidence] = disposition(methodPath, transport === 'Push' ? label : null, name);
     const units = transport === 'REST' ? (reviewedRest.get(methodPath) ?? simulationRoutes.get(methodPath))?.units
-      : name === 'quote_stock_screen' ? stockScreenEvidence.units : (researchMcpNames.has(name) || sessionMcpNames.has(name) || referenceMcpNames.has(name) || searchDiscoveryMcpNames.has(name) || ownerPlateMcpNames.has(name) || rtDataMcpNames.has(name) || capitalMcpNames.has(name) || consensusMcpNames.has(name) || corporateMcpNames.has(name) || financialMcpNames.has(name) || valuationMcpNames.has(name) || calendarMcpNames.has(name)) ? reviewedRest.get(methodPath)?.units : undefined;
+      : name === 'quote_stock_screen' ? stockScreenEvidence.units : (researchMcpNames.has(name) || sessionMcpNames.has(name) || referenceMcpNames.has(name) || searchDiscoveryMcpNames.has(name) || ownerPlateMcpNames.has(name) || rtDataMcpNames.has(name) || snapshotMcpNames.has(name) || capitalMcpNames.has(name) || consensusMcpNames.has(name) || corporateMcpNames.has(name) || financialMcpNames.has(name) || valuationMcpNames.has(name) || calendarMcpNames.has(name)) ? reviewedRest.get(methodPath)?.units : undefined;
     return { ...route, status, scope, evidence, units: units ?? 'See source field definitions' };
   });
 }
