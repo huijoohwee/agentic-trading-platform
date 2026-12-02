@@ -4,9 +4,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import catalog from 'agentic-gateway/connectors/moomoo-catalog.json' with { type: 'json' };
-import { marketRestSpecs } from '../runtime/moomoo-market-rest.mjs';
+import { marketRestSpecs, ipoMcpSpecs, requiresMarketRest } from '../runtime/moomoo-market-rest.mjs';
 import { researchMapping } from '../runtime/moomoo-research.mjs';
-import { arkTools, indicatorTools, marketSnapshotTools, referenceDataTools, researchRestTools, researchTools, rtDataTools, searchDiscoveryTools } from '../src/moomoo-research-tools.mjs';
+import { arkTools, indicatorTools, ipoMcpTools, ipoRestOnlyTools, marketSnapshotTools, referenceDataTools, researchRestTools, researchTools, rtDataTools, searchDiscoveryTools } from '../src/moomoo-research-tools.mjs';
 import { providerCoverage, providerCoverageForCatalog, coverageSummary, mappedReads, routeInventory, COVERAGE_INDEX } from '../src/provider-coverage.mjs';
 
 const statuses = ['mapped', 'candidate', 'paper-candidate', 'excluded'];
@@ -82,12 +82,12 @@ test('the outstanding-query register maps owner plate, rt-data and market snapsh
   const rows = csv.split(/\r?\n/).slice(1).map(line => Array.from(line.matchAll(/"((?:[^"]|"")*)"/g), match => match[1].replaceAll('""', '"')));
   assert.equal(rows.length, 238);
   assert.ok(rows.every(row => row.length === 17));
-  assert.equal(rows.filter(row => row[2] === 'mapped').length, 88);
+  assert.equal(rows.filter(row => row[2] === 'mapped').length, 92);
   assert.equal(rows.filter(row => row[2] === 'mapped' && row[0] === 'REST').length, 67);
   const candidates = rows.filter(row => row[2] === 'candidate');
-  assert.equal(candidates.length, 150);
+  assert.equal(candidates.length, 146);
   assert.equal(candidates.filter(row => row[0] === 'REST').length, 119);
-  assert.equal(candidates.filter(row => row[0] === 'MCP').length, 31);
+  assert.equal(candidates.filter(row => row[0] === 'MCP').length, 27);
   const ownerRest = rows.find(row => row[0] === 'REST' && row[1] === 'GET /api/v1.0/quote/{symbol}/owner-plate');
   assert.deepEqual([ownerRest[2], ownerRest[6], ownerRest[7], ownerRest[8]],
     ['mapped', 'quote_owner_plate', 'Signed local market REST fixture', 'quote:read']);
@@ -121,6 +121,14 @@ test('the outstanding-query register maps owner plate, rt-data and market snapsh
   assert.match(snapshotRest[11], /empty and partial valid results preserved/);
   assert.match(snapshotMcp[9], /public MCP directory advertises the exact tool/);
   assert.match(snapshotMcp[9], /connected hosted descriptor, rights and quota qualification remain out of scope/);
+  for (const tool of Object.values(ipoMcpTools)) {
+    const rest = rows.find(row => row[0] === 'REST' && row[6] === tool && row[1].startsWith('GET /api/v1.0/quote/ipo-list/'));
+    const mcp = rows.find(row => row[0] === 'MCP' && row[1] === tool);
+    assert.deepEqual([mcp[2], mcp[5], mcp[6], mcp[7], mcp[8]],
+      ['mapped', 'mapped', tool, 'Signed local regional IPO MCP fixture', 'quote:read']);
+    assert.equal(mcp[11], rest[11]);
+    assert.equal(mcp[16], '068a6083cb92f4ad94fb192020028be54df352fc');
+  }
   for (const [slug, units] of [
     ['indicator-backtest', /effective polarity and period; nonnegative occurrence counts/],
     ['indicator-polarity', /at most 15 unique indicator items and at most 600 exact decimal values/],
@@ -239,7 +247,7 @@ test('pinned route inventory reconciles aliases, transport-specific evidence and
     assert.match(route.units, /Documented fields:/, operation);
     assert.equal(route.evidence, 'Signed local market REST fixture', operation);
   }
-  assert.equal(on('MCP').filter(row => row.status === 'mapped').length, 45);
+  assert.equal(on('MCP').filter(row => row.status === 'mapped').length, 49);
   assert.equal(on('REST').filter(row => row.status === 'mapped').length, 111);
   for (const [transport, label] of [['REST', 'GET /api/v1.0/quote/{symbol}/research/analyst-consensus'], ['MCP', 'quote_research_analyst_consensus']]) {
     const consensus = on(transport).find(row => row.label === label);
@@ -324,6 +332,25 @@ test('pinned route inventory reconciles aliases, transport-specific evidence and
   }
   assert.equal(on('MCP').find(row => row.label === 'quote_market_snapshot').units,
     on('REST').find(row => row.label === 'POST /api/v1.0/quote/snapshot').units);
+  const ipoFamily = providerCoverage.find(entry => entry.id === 'ipo');
+  assert.deepEqual([ipoFamily.status, ipoFamily.transport, [...ipoFamily.mcp]],
+    ['mapped', 'MCP+REST', [...Object.values(ipoMcpTools), 'quote_ipo_list_hk']]);
+  assert.deepEqual(Object.keys(ipoMcpSpecs), Object.keys(ipoMcpTools));
+  assert.deepEqual(Object.keys(ipoRestOnlyTools), ['read.ipo-jp']);
+  for (const [operation, tool] of Object.entries(ipoMcpTools)) {
+    const spec = ipoMcpSpecs[operation], restSpec = marketRestSpecs[operation];
+    assert.equal(spec.tool, tool);
+    assert.equal(requiresMarketRest(operation, tool), false);
+    assert.equal(requiresMarketRest('read.ipo-jp', 'rest_ipo_list_jp'), true);
+    const rest = on('REST').find(row => row.label === restSpec.method + ' ' + restSpec.path);
+    const mcp = on('MCP').find(row => row.label === tool);
+    assert.deepEqual([rest.status, rest.scope, rest.evidence], ['mapped', 'quote:read', 'Signed local market REST fixture']);
+    assert.deepEqual([mcp.status, mcp.scope, mcp.evidence], ['mapped', 'quote:read', 'Signed local regional IPO MCP fixture']);
+    assert.equal(mcp.units, rest.units);
+  }
+  assert.equal(on('MCP').find(row => row.label === 'rest_ipo_list_jp'), undefined);
+  const jpRest = on('REST').find(row => row.label === 'GET /api/v1.0/quote/ipo-list/jp');
+  assert.deepEqual([jpRest.status, jpRest.scope, jpRest.evidence], ['mapped', 'quote:read', 'Signed local market REST fixture']);
   const indicatorFamily = providerCoverage.find(entry => entry.id === 'indicators');
   assert.deepEqual([indicatorFamily.status, indicatorFamily.transport, [...indicatorFamily.operations], [...indicatorFamily.mcp]],
     ['mapped', 'REST', Object.keys(indicatorTools), []]);

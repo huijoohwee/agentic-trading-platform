@@ -59,6 +59,12 @@ export const rankingTools = Object.freeze(Object.fromEntries(rankingNames.map(na
 export const ipoRegions = Object.freeze(['cn', 'us', 'sg', 'my', 'jp']);
 export const regionalIpoTools = Object.freeze(Object.fromEntries(ipoRegions.map(region =>
   ['read.ipo-' + region, (region === 'jp' ? 'rest' : 'quote') + '_ipo_list_' + region])));
+export const ipoMcpRegions = Object.freeze(['cn', 'us', 'sg', 'my']);
+export const ipoMcpTools = Object.freeze(Object.fromEntries(ipoMcpRegions.map(region =>
+  ['read.ipo-' + region, regionalIpoTools['read.ipo-' + region]])));
+export const ipoRestOnlyTools = Object.freeze(Object.fromEntries(ipoRegions
+  .filter(region => !ipoMcpRegions.includes(region))
+  .map(region => ['read.ipo-' + region, regionalIpoTools['read.ipo-' + region]])));
 
 const researchRestPrefix = 'rest_research_';
 export const researchRestTools = Object.freeze(Object.fromEntries(Object.keys(marketRestRoutes)
