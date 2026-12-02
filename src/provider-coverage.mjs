@@ -1,6 +1,6 @@
 import { publicRoutes } from 'agentic-gateway/connectors/moomoo-coverage';
 import { marketRestRoutes, describeMoomooArk, describeMoomooResearch } from 'agentic-gateway/connectors/moomoo-market-rest';
-import { arkTools, indicatorTools, ipoRegions, marketSnapshotTools, regionalIpoTools, rankingNames, rankingTools, referenceDataTools, researchRestTools, researchTools, rtDataTools, searchDiscoveryTools, sessionTools } from './moomoo-research-tools.mjs';
+import { arkTools, indicatorTools, ipoMcpTools, ipoRegions, marketSnapshotTools, regionalIpoTools, rankingNames, rankingTools, referenceDataTools, researchRestTools, researchTools, rtDataTools, searchDiscoveryTools, sessionTools } from './moomoo-research-tools.mjs';
 import { captureMapping } from './provider-capture.mjs';
 // Evidence-led moomoo OpenAPI feature-family coverage. Each entry pins the imported documentation
 // source (path + on-disk SHA-256), the listed MCP tool names (see each route for evidence), the proposed semantic read operations, the outbound transport and an honest status.
@@ -112,7 +112,7 @@ export const providerCoverage = Object.freeze([
   family('ipo', 'Regional IPO listings', 'mapped', 'MCP+REST',
     ['read.ipo', ...Object.keys(regionalIpoTools)], Object.values(regionalIpoTools).filter(tool => tool.startsWith('quote_')),
     [source('api/quote/ipo/ipo-list-hk.md', '41f89c3b7de8000cfd72892975c9835ae781824f87b2cbd513bc0278375528d7')],
-    'Hong Kong is mapped through MCP and REST. Signed REST fixtures cover mainland China, the US, Singapore, Malaysia and Japan. Offering prices, share counts and reported timestamps retain their source precision.'),
+    'Hong Kong is mapped through MCP and REST. Mainland China, the US, Singapore and Malaysia use REST+MCP; Japan stays REST-only. Signed local fixtures cover every region, and offering prices, share counts and reported timestamps retain their source precision.'),
   family('financials', 'Company profile and financial statements', 'mapped', 'MCP+REST',
     ['read.financials', ...companyResearchOperations, 'read.financial-statements', 'read.revenue-breakdown',
       'read.earnings-price-history', 'read.earnings-price-move'],
@@ -299,6 +299,9 @@ const rtDataMcpNames = new Set(['quote_rt_data']);
 const rtDataMcpEvidence = Object.freeze({ quote_rt_data: 'Signed local rt-data MCP fixture' });
 const snapshotMcpNames = new Set(['quote_market_snapshot']);
 const snapshotMcpEvidence = Object.freeze({ quote_market_snapshot: 'Signed local market-snapshot MCP fixture' });
+const ipoMcpNames = new Set(Object.values(ipoMcpTools));
+const ipoMcpEvidence = Object.freeze(Object.fromEntries(Object.values(ipoMcpTools).map(tool =>
+  [tool, 'Signed local regional IPO MCP fixture'])));
 const valuationCalendarMcpEvidence = Object.freeze({
   quote_valuation_plate_stock_list: 'Signed local plate-stocks MCP fixture',
   quote_economic_calendar_hot: 'Signed local economic-calendar-hot MCP fixture',
@@ -462,6 +465,7 @@ function disposition(methodPath, topic, name) {
   if (ownerPlateMcpNames.has(name) && reviewedRest.has(methodPath)) return ['mapped', 'quote:read', ownerPlateMcpEvidence[name]];
   if (rtDataMcpNames.has(name) && reviewedRest.has(methodPath)) return ['mapped', 'quote:read', rtDataMcpEvidence[name]];
   if (snapshotMcpNames.has(name) && reviewedRest.has(methodPath)) return ['mapped', 'quote:read', snapshotMcpEvidence[name]];
+  if (ipoMcpNames.has(name) && reviewedRest.has(methodPath)) return ['mapped', 'quote:read', ipoMcpEvidence[name]];
   if (sessionMcpNames.has(name) && reviewedRest.has(methodPath)) return ['mapped', 'quote:read', 'Signed local session MCP fixture'];
   if (capitalMcpNames.has(name) && reviewedRest.has(methodPath)) return ['mapped', 'quote:read', 'Signed local capital MCP fixture'];
   if (consensusMcpNames.has(name) && reviewedRest.has(methodPath)) return ['mapped', 'quote:read', 'Signed local analyst-consensus MCP fixture'];
@@ -493,7 +497,7 @@ export function routeInventory(catalog) {
     const methodPath = name ? sources[0].http : label;
     const [status, scope, evidence] = disposition(methodPath, transport === 'Push' ? label : null, name);
     const units = transport === 'REST' ? (reviewedRest.get(methodPath) ?? simulationRoutes.get(methodPath))?.units
-      : name === 'quote_stock_screen' ? stockScreenEvidence.units : (researchMcpNames.has(name) || sessionMcpNames.has(name) || referenceMcpNames.has(name) || searchDiscoveryMcpNames.has(name) || ownerPlateMcpNames.has(name) || rtDataMcpNames.has(name) || snapshotMcpNames.has(name) || capitalMcpNames.has(name) || consensusMcpNames.has(name) || corporateMcpNames.has(name) || financialMcpNames.has(name) || valuationMcpNames.has(name) || calendarMcpNames.has(name)) ? reviewedRest.get(methodPath)?.units : undefined;
+      : name === 'quote_stock_screen' ? stockScreenEvidence.units : (researchMcpNames.has(name) || sessionMcpNames.has(name) || referenceMcpNames.has(name) || searchDiscoveryMcpNames.has(name) || ownerPlateMcpNames.has(name) || rtDataMcpNames.has(name) || snapshotMcpNames.has(name) || ipoMcpNames.has(name) || capitalMcpNames.has(name) || consensusMcpNames.has(name) || corporateMcpNames.has(name) || financialMcpNames.has(name) || valuationMcpNames.has(name) || calendarMcpNames.has(name)) ? reviewedRest.get(methodPath)?.units : undefined;
     return { ...route, status, scope, evidence, units: units ?? 'See source field definitions' };
   });
 }
