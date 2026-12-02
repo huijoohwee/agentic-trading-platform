@@ -28,10 +28,10 @@ const companyResearchOperations = Object.keys(researchTools).filter(operation =>
 export const providerCoverage = Object.freeze([
   family('market-reads', 'Realtime quotes, history, book and tape', 'mapped', 'MCP+REST',
     ['read.catalog', 'read.candles', 'read.ticker', 'read.depth', 'read.tape', 'read.candle-history'],
-    ['quote_stock_quote', 'quote_rt_ticker', 'quote_cur_kline', 'quote_order_book'],
+    ['quote_stock_quote', 'quote_rt_ticker', 'quote_cur_kline', 'quote_order_book', 'quote_history_kline'],
     [source('api/quote/kline/list.md', '2d0a1de5628c5165adbbfad1ca0ac649874408f106723e7ca16f0baad08271a7'),
      source('api/quote/basic-data/history-kline.md', 'd3437cdb21c9392ba50e2a9944aa6e69f10fac354ba13ee82b758960da098f59')],
-    'Desktop MCP captures cover four reads. Signed local REST fixtures preserve quote price tokens, venue books, trade IDs, current candles and dated historical pages with separate quota accounting.'),
+    'Desktop MCP captures cover four live reads. Signed local REST and MCP fixtures preserve quote price tokens, venue books, trade IDs, current candles and dated historical pages with exact OHLC text and separate quota accounting.'),
   family('sessions', 'Market sessions and trading days', 'mapped', 'MCP+REST', Object.keys(sessionTools), Object.values(sessionTools),
     [source('api/quote/basic-data/market-state.md', '06663b21294864bab85b0592de52bb2fcbfc8380c29eed27c53532c1af30b645'),
      source('api/quote/basic-data/trading-days.md', 'ef0ab0b3d990498bc26880fe089833b590cc57cad7f4475c869cacb49b5dcce2')],
@@ -299,6 +299,8 @@ const rtDataMcpNames = new Set(['quote_rt_data']);
 const rtDataMcpEvidence = Object.freeze({ quote_rt_data: 'Signed local rt-data MCP fixture' });
 const snapshotMcpNames = new Set(['quote_market_snapshot']);
 const snapshotMcpEvidence = Object.freeze({ quote_market_snapshot: 'Signed local market-snapshot MCP fixture' });
+const historyMcpNames = new Set(['quote_history_kline']);
+const historyMcpEvidence = Object.freeze({ quote_history_kline: 'Signed local historical-candle MCP fixture' });
 const ipoMcpNames = new Set(Object.values(ipoMcpTools));
 const ipoMcpEvidence = Object.freeze(Object.fromEntries(Object.values(ipoMcpTools).map(tool =>
   [tool, 'Signed local regional IPO MCP fixture'])));
@@ -465,6 +467,7 @@ function disposition(methodPath, topic, name) {
   if (ownerPlateMcpNames.has(name) && reviewedRest.has(methodPath)) return ['mapped', 'quote:read', ownerPlateMcpEvidence[name]];
   if (rtDataMcpNames.has(name) && reviewedRest.has(methodPath)) return ['mapped', 'quote:read', rtDataMcpEvidence[name]];
   if (snapshotMcpNames.has(name) && reviewedRest.has(methodPath)) return ['mapped', 'quote:read', snapshotMcpEvidence[name]];
+  if (historyMcpNames.has(name) && reviewedRest.has(methodPath)) return ['mapped', 'quote:read', historyMcpEvidence[name]];
   if (ipoMcpNames.has(name) && reviewedRest.has(methodPath)) return ['mapped', 'quote:read', ipoMcpEvidence[name]];
   if (sessionMcpNames.has(name) && reviewedRest.has(methodPath)) return ['mapped', 'quote:read', 'Signed local session MCP fixture'];
   if (capitalMcpNames.has(name) && reviewedRest.has(methodPath)) return ['mapped', 'quote:read', 'Signed local capital MCP fixture'];
@@ -497,7 +500,7 @@ export function routeInventory(catalog) {
     const methodPath = name ? sources[0].http : label;
     const [status, scope, evidence] = disposition(methodPath, transport === 'Push' ? label : null, name);
     const units = transport === 'REST' ? (reviewedRest.get(methodPath) ?? simulationRoutes.get(methodPath))?.units
-      : name === 'quote_stock_screen' ? stockScreenEvidence.units : (researchMcpNames.has(name) || sessionMcpNames.has(name) || referenceMcpNames.has(name) || searchDiscoveryMcpNames.has(name) || ownerPlateMcpNames.has(name) || rtDataMcpNames.has(name) || snapshotMcpNames.has(name) || ipoMcpNames.has(name) || capitalMcpNames.has(name) || consensusMcpNames.has(name) || corporateMcpNames.has(name) || financialMcpNames.has(name) || valuationMcpNames.has(name) || calendarMcpNames.has(name)) ? reviewedRest.get(methodPath)?.units : undefined;
+      : name === 'quote_stock_screen' ? stockScreenEvidence.units : (researchMcpNames.has(name) || sessionMcpNames.has(name) || referenceMcpNames.has(name) || searchDiscoveryMcpNames.has(name) || ownerPlateMcpNames.has(name) || rtDataMcpNames.has(name) || snapshotMcpNames.has(name) || historyMcpNames.has(name) || ipoMcpNames.has(name) || capitalMcpNames.has(name) || consensusMcpNames.has(name) || corporateMcpNames.has(name) || financialMcpNames.has(name) || valuationMcpNames.has(name) || calendarMcpNames.has(name)) ? reviewedRest.get(methodPath)?.units : undefined;
     return { ...route, status, scope, evidence, units: units ?? 'See source field definitions' };
   });
 }

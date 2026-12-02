@@ -1,6 +1,6 @@
 import fieldRegister from 'agentic-gateway/connectors/moomoo-fields.json' with { type: 'json' };
 import { arkTools, indicatorTools, marketSnapshotTools, rankingTools, ipoMcpTools, ipoRestOnlyTools, researchRestTools, researchTools, referenceDataTools, rtDataTools, searchDiscoveryTools, sessionTools } from '../src/moomoo-research-tools.mjs';
-import { buildMoomooSessionArguments, buildMoomooCapitalFlowArguments, describeMoomooCapitalFlow, buildMoomooAnalystConsensusArguments, describeMoomooAnalystConsensus, buildMoomooCorporateActionsArguments, describeMoomooCorporateActions, buildMoomooFinancialsArguments, describeMoomooFinancials, buildMoomooValuationArguments, describeMoomooValuation, buildMoomooCalendarArguments, describeMoomooCalendar, buildMoomooOwnerPlateArguments, describeMoomooOwnerPlate, buildMoomooRtDataArguments, describeMoomooRtData, buildMoomooIpoArguments, describeMoomooIpo, buildMoomooMarketRequest, projectMoomooMarketResponse, marketRestRoutes } from 'agentic-gateway/connectors/moomoo-market-rest';
+import { buildMoomooSessionArguments, buildMoomooCapitalFlowArguments, describeMoomooCapitalFlow, buildMoomooAnalystConsensusArguments, describeMoomooAnalystConsensus, buildMoomooCorporateActionsArguments, describeMoomooCorporateActions, buildMoomooFinancialsArguments, describeMoomooFinancials, buildMoomooValuationArguments, describeMoomooValuation, buildMoomooCalendarArguments, describeMoomooCalendar, buildMoomooOwnerPlateArguments, describeMoomooOwnerPlate, buildMoomooRtDataArguments, describeMoomooRtData, buildMoomooIpoArguments, describeMoomooIpo, buildMoomooHistoryArguments, describeMoomooHistory, buildMoomooMarketRequest, projectMoomooMarketResponse, marketRestRoutes } from 'agentic-gateway/connectors/moomoo-market-rest';
 import { buildMoomooMarketSnapshotArguments, describeMoomooMarketSnapshot } from 'agentic-gateway/connectors/moomoo-market-snapshot';
 import { buildMoomooReferenceDataArguments, buildMoomooReferenceDataRequest, describeMoomooReferenceData, projectMoomooReferenceDataResponse, referenceDataRoutes } from 'agentic-gateway/connectors/moomoo-reference-data';
 import { buildMoomooSearchDiscoveryArguments, buildMoomooSearchDiscoveryRequest, describeMoomooSearchDiscovery, projectMoomooSearchDiscoveryResponse, searchDiscoveryRoutes } from 'agentic-gateway/connectors/moomoo-search-discovery';
@@ -14,7 +14,6 @@ const restOnly = {
   'read.historical-info': referenceDataTools['read.historical-info'],
   'read.search-hot-stocks': searchDiscoveryTools['read.search-hot-stocks'],
   'read.search-hot-topics': searchDiscoveryTools['read.search-hot-topics'],
-  'read.candle-history': 'quote_history_kline',
   'read.dividend-calendar': 'rest_dividend_calendar',
   'read.dividend-statistics': 'quote_corporate_actions_dividend_statistics',
   'read.economic-calendar': 'rest_economic_calendar_list',
@@ -33,7 +32,7 @@ export const marketRestSpecs = Object.fromEntries(Object.entries({
   ...rtDataTools,
   ...marketSnapshotTools,
   'read.ticker': 'quote_stock_quote', 'read.depth': 'quote_order_book',
-  'read.tape': 'quote_rt_ticker', 'read.candles': 'quote_cur_kline', ...ipoMcpTools, ...restOnly,
+  'read.tape': 'quote_rt_ticker', 'read.candles': 'quote_cur_kline', 'read.candle-history': 'quote_history_kline', ...ipoMcpTools, ...restOnly,
   'read.capital-distribution': 'quote_capital_distribution',
   'read.capital-flow-history': 'quote_capital_flow_history',
   'read.plate-stocks': 'quote_valuation_plate_stock_list',
@@ -147,6 +146,37 @@ export function rtDataMcpArguments(spec, inputs, allowed) {
 export function validateRtDataMcpSource(source) {
   const shape = describeMoomooRtData();
   const names = new Set([...shape.decimal_text ?? [], ...Object.values(shape.nested ?? {}).flatMap(child => child.decimal_text ?? [])]);
+  const visit = value => {
+    if (value === null || typeof value !== 'object') return;
+    if (Array.isArray(value)) { value.forEach(visit); return; }
+    for (const [key, item] of Object.entries(value)) {
+      if (names.has(key) && typeof item === 'number')
+        requireThat(Number.isFinite(item) && (!Number.isInteger(item) || Number.isSafeInteger(item)), 'INVALID_PAGE');
+      visit(item);
+    }
+  };
+  visit(source);
+}
+
+const historyMcpProfile = 'moomoo-history-kline-mcp/v1';
+const historyMcpTools = Object.freeze({ 'read.candle-history': 'quote_history_kline' });
+export const historyMcpSpecs = Object.fromEntries(Object.entries(historyMcpTools).map(([op, tool]) => [op,
+  { profile: historyMcpProfile, tool, rows_path: [], pin_inputs: true, projection_digest: sha(describeMoomooHistory()) }]));
+export const historyMcpMapping = { protocol: '2025-11-25', operations: historyMcpSpecs };
+export function isHistoryMcp(operation, spec) {
+  return Object.hasOwn(historyMcpTools, operation) || Object.values(historyMcpTools).includes(spec.tool) || spec.profile === historyMcpProfile;
+}
+export function verifyHistoryMcp(operation, spec) {
+  requireThat(Object.hasOwn(historyMcpSpecs, operation) && sha(historyMcpSpecs[operation]) === sha(spec), 'INVALID_MAPPING');
+}
+export function historyMcpArguments(spec, inputs, allowed) {
+  const { grant, ...parameters } = inputs;
+  requireThat(allowed.name === spec.tool && allowed.inputs_digest === sha(parameters), 'SCOPE_DENIED');
+  return buildMoomooHistoryArguments(spec.tool, parameters);
+}
+export function validateHistoryMcpSource(source) {
+  const { decimalFields, integerFields } = describeMoomooHistory();
+  const names = new Set([...decimalFields, ...integerFields]);
   const visit = value => {
     if (value === null || typeof value !== 'object') return;
     if (Array.isArray(value)) { value.forEach(visit); return; }
