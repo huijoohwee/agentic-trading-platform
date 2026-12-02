@@ -6,7 +6,7 @@ import { mountChart } from './chart.mjs';
 import { bindPanels } from './desk-panels.mjs';
 import { deskSession } from './desk-session.mjs';
 import { initialPractice } from './practice-defaults.mjs';
-import { enhanceSelects } from '../owners/base/packages/views-react/dist/dropdown-menus.js';
+import { enhanceSelects } from '../owners/design/site/native-select.js';
 
 const el = (id) => document.getElementById(id),
   value = (id) => el(id).value;

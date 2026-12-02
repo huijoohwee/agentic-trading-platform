@@ -80,7 +80,12 @@ test('the sealed graph rejects legacy Sheets imports and modified UI projection 
     designSources.set(relative === 'profile.css' ? 'site/vendor/shared-ui-profile.css' : relative, bytes);
   }
   verifyOwner('agentic-design-system',designSources);
-  for (const path of ['site/vendor/shared-ui-profile.css', 'site/collection-layout.css', 'site/dashboard.mjs', 'site/key-type-value.js', 'site/panel-section.js',
+  const entry = /src="\.\/(src\/desk\.[a-f0-9]{20}\.mjs)"/.exec(assets.get('desk.html').toString())?.[1];
+  assert.ok(entry && assets.has(entry), 'The desk document must name its sealed entry');
+  assert.equal(assets.has('src/desk.mjs'), false, 'An older offline worker must not match that entry URL');
+  assert.match(assets.get(entry).toString(), /from"\.\.\/owners\/design\/site\/native-select\.js"/);
+  assert.equal(assets.has('owners/base/packages/views-react/dist/dropdown-menus.js'), false);
+  for (const path of ['site/native-select.js', 'site/dropdown-menu.js', 'site/vendor/shared-ui-profile.css', 'site/collection-layout.css', 'site/dashboard.mjs', 'site/key-type-value.js', 'site/panel-section.js',
     'site/floating-panel.js', 'site/floating-panel.css', 'site/skills-commands.js', 'site/skills-commands.css', 'site/collection-layout.js', 'site/toolbar.css']) {
     const changed = new Map(designSources);
     changed.set(path, Buffer.from('body {}'));

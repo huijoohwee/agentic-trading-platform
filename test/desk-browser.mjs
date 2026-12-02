@@ -101,6 +101,9 @@ export async function verifyDesk(browser) {
         await page.locator('#storage').filter({ hasText: 'Saved on loopback' }).waitFor();
         await page.locator('#stream').filter({ hasText: 'Synthetic event stream' }).waitFor();
         const venue = page.getByRole('button', { name: 'Venue', exact: true });
+        await venue.waitFor();
+        assert.equal(await venue.getAttribute('data-agentic-select'), 'true');
+        assert.equal(await page.locator('#venue').isVisible(), false);
         await venue.press('Enter');
         const menu = page.getByRole('menu', { name: 'Venue', exact: true });
         const selected = menu.getByRole('menuitemradio', { name: 'Local replay', checked: true });

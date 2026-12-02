@@ -78,18 +78,18 @@ export function readPinnedBytes(repoRoot, revision, path, maxBuffer = 500000) {
 }
 const pins = [
   { repo: 'agentic-base', prefix: 'base', revision: ownerRevisions['agentic-base'],
-    digest: '139281cf521f0557ba3d4a9d8d418c03c68ffe1908be88d1896519db5d041c3d',
+    digest: 'b9120f7858aa9e22d9201d92a9992c69c0db77f94ac7d7a8ffcd4b82d8a482f0',
     paths: ['LICENSE', ...['index','record-workspace','record-field-controls','record-fields','record-links','schema','engine','errors','projectors','query','adapters/indexeddb','adapters/memory'].map(name => 'src/' + name + '.mjs'),
-      'packages/views-react/dist/browser-data-view.js', 'packages/views-react/dist/browser-data-view.css',
-      'packages/views-react/dist/dropdown-menus.js'] },
+      'packages/views-react/dist/browser-data-view.js', 'packages/views-react/dist/browser-data-view.css'] },
   { repo: 'agentic-sheets', prefix: 'sheets', revision: ownerRevisions['agentic-sheets'],
     digest: '067f22546a65190f7010830ba6b9d9d66b70dd1a67b1c9a32c504c128fb95c69',
     paths: ['LICENSE', 'sheets/core.mjs', 'sheets/schema.mjs', 'sheets/formula.mjs'] },
   { repo: 'agentic-design-system', prefix: 'design', revision: ownerRevisions['agentic-design-system'],
-    digest: '10d5134ed925d23df11966c228562e84934da91e29bd8db42c5885d671f48d8e',
+    digest: 'aca0eaf2b3bef36d0e5ed88ab756a14e92a155fbc4151a2dd4e3aedd4cc91256',
     paths: ['LICENSE', 'site/annotation-targets.js', 'site/favicon.svg', 'site/vendor/shared-ui-profile.css', 'site/collection-layout.css', 'site/dashboard.mjs', 'site/dashboard-range.mjs', 'site/dashboard-range.css', 'site/THIRD-PARTY-NOTICES.txt',
       'site/panel-section.js', 'site/panel-section.css', 'site/toolbar-icons.js', 'site/icons.json', 'site/key-type-value.js', 'site/floating-panel.js', 'site/floating-panel.css', 'site/hover.css',
-      'site/skills-commands.js', 'site/skills-commands.css', 'site/collection-layout.js', 'site/toolbar.css'] },
+      'site/skills-commands.js', 'site/skills-commands.css', 'site/collection-layout.js', 'site/toolbar.css',
+      'site/native-select.js', 'site/dropdown-menu.js'] },
   { repo: 'agentic-os', prefix: 'os', revision: ownerRevisions['agentic-os'],
     digest: 'f4c81c5c8f1644e22ffa5f1889b745800796e54ebcf643688b4be01eae6d8ffa',
     paths: ['LICENSE', 'catalog/invocation.json', 'skills/trading/SKILL.md'] },
@@ -247,6 +247,16 @@ export async function assemble({ devDocumentPolicy } = {}) {
     const { code } = await transform(bytes, { sourcefile: path, format: 'esm', target: 'esnext', minify: true });
     assets.set(path, Buffer.from(code));
   }
+  // An older offline worker must not answer the entry request on a newer desk page.
+  const deskEntry = 'src/desk.mjs', deskModule = assets.get(deskEntry);
+  const deskVersion = sha(Buffer.concat([deskModule, Buffer.from(ownerRevisions['agentic-design-system'])]));
+  const deskAsset = `src/desk.${deskVersion.slice(0, 20)}.mjs`;
+  const deskHtml = assets.get('desk.html').toString();
+  const entryTag = `src="./${deskEntry}"`;
+  if (!deskHtml.includes(entryTag)) throw new Error('Missing desk module entry');
+  assets.set('desk.html', Buffer.from(deskHtml.replace(entryTag, `src="./${deskAsset}"`)));
+  assets.delete(deskEntry);
+  assets.set(deskAsset, deskModule);
   verifyImports(assets);
   const template = await readFile(join(root, 'web/sw.js'), 'utf8');
   const digests = Object.fromEntries([...assets].map(([path, bytes]) => [path, sha(bytes)]));
