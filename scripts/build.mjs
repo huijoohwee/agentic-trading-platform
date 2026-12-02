@@ -78,9 +78,10 @@ export function readPinnedBytes(repoRoot, revision, path, maxBuffer = 500000) {
 }
 const pins = [
   { repo: 'agentic-base', prefix: 'base', revision: ownerRevisions['agentic-base'],
-    digest: 'b9120f7858aa9e22d9201d92a9992c69c0db77f94ac7d7a8ffcd4b82d8a482f0',
+    digest: '139281cf521f0557ba3d4a9d8d418c03c68ffe1908be88d1896519db5d041c3d',
     paths: ['LICENSE', ...['index','record-workspace','record-field-controls','record-fields','record-links','schema','engine','errors','projectors','query','adapters/indexeddb','adapters/memory'].map(name => 'src/' + name + '.mjs'),
-      'packages/views-react/dist/browser-data-view.js', 'packages/views-react/dist/browser-data-view.css'] },
+      'packages/views-react/dist/browser-data-view.js', 'packages/views-react/dist/browser-data-view.css',
+      'packages/views-react/dist/dropdown-menus.js'] },
   { repo: 'agentic-sheets', prefix: 'sheets', revision: ownerRevisions['agentic-sheets'],
     digest: '067f22546a65190f7010830ba6b9d9d66b70dd1a67b1c9a32c504c128fb95c69',
     paths: ['LICENSE', 'sheets/core.mjs', 'sheets/schema.mjs', 'sheets/formula.mjs'] },

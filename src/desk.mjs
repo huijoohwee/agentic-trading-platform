@@ -6,9 +6,11 @@ import { mountChart } from './chart.mjs';
 import { bindPanels } from './desk-panels.mjs';
 import { deskSession } from './desk-session.mjs';
 import { initialPractice } from './practice-defaults.mjs';
+import { enhanceSelects } from '../owners/base/packages/views-react/dist/dropdown-menus.js';
 
 const el = (id) => document.getElementById(id),
   value = (id) => el(id).value;
+const dropdowns = enhanceSelects(el('desk'));
 async function openDesk() {
   let saved = initialPractice(),
     symbol = saved.symbol,
@@ -172,6 +174,7 @@ async function openDesk() {
       Object.keys(presets).find(
         (key) => presets[key].length === selection.length && presets[key].every((id) => selection.includes(id))
       ) ?? 'Custom';
+    dropdowns.refresh();
   }
   function applySettings(s) {
     frame = s.frame;
@@ -260,19 +263,23 @@ async function openDesk() {
       }))
     ) {
       el('venue').value = saved.venue ?? 'synthetic';
+      dropdowns.refresh();
       return;
     }
     void poll();
   };
   el('market-type').onchange = async () => {
-    if (!(await act({ kind: 'select', symbol, marketType: value('market-type') })))
+    if (!(await act({ kind: 'select', symbol, marketType: value('market-type') }))) {
       el('market-type').value = saved.marketType;
+      dropdowns.refresh();
+    }
   };
   el('instrument').onchange = (e) => choose(e.target.value);
   el('frame').onchange = async (e) => {
     if (external()) {
       const next = e.target.value;
       e.target.value = frame;
+      dropdowns.refresh();
       const accepted = await act({ kind: 'select', symbol, frame: next });
       if (accepted) {
         applySettings(accepted.session);
