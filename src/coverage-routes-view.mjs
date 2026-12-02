@@ -25,7 +25,7 @@ export function mountCoverageRecords(host, inventory, node, config, inspect) {
   applyTheme(); theme.addEventListener('change', applyTheme);
 
   function control(label, input) {
-    const field = node('label', label); input.setAttribute('aria-label', label); field.append(input); return field;
+    const field = node('label', label); input.classList.add('agentic-form-control'); input.setAttribute('aria-label', label); field.append(input); return field;
   }
   function select(values) {
     const input = node('select');

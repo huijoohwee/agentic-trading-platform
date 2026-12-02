@@ -85,7 +85,7 @@ const pins = [
     digest: '067f22546a65190f7010830ba6b9d9d66b70dd1a67b1c9a32c504c128fb95c69',
     paths: ['LICENSE', 'sheets/core.mjs', 'sheets/schema.mjs', 'sheets/formula.mjs'] },
   { repo: 'agentic-design-system', prefix: 'design', revision: ownerRevisions['agentic-design-system'],
-    digest: '0ec5177632e37b3292babb5b614fc54f409060ba2a0d6a229bdcac9c9efb0ca9',
+    digest: 'd71f7eeee9b58be764f28a8d9e18a4f03d9b05d06bef09d50abb97d94706efb7',
     paths: ['LICENSE', 'site/annotation-targets.js', 'site/favicon.svg', 'site/vendor/shared-ui-profile.css', 'site/collection-layout.css', 'site/dashboard.mjs', 'site/dashboard-range.mjs', 'site/dashboard-range.css', 'site/THIRD-PARTY-NOTICES.txt',
       'site/panel-section.js', 'site/panel-section.css', 'site/toolbar-icons.js', 'site/icons.json', 'site/key-type-value.js', 'site/floating-panel.js', 'site/floating-panel.css', 'site/hover.css',
       'site/skills-commands.js', 'site/skills-commands.css', 'site/collection-layout.js', 'site/toolbar.css'] },
@@ -143,13 +143,15 @@ export async function assemble({ devDocumentPolicy } = {}) {
   const tradingSkillAsset = 'owners/os/skills/trading/SKILL.md';
   if (!tradingProjection.equals(assets.get(tradingSkillAsset))) throw new Error('Trading skill projection differs from its pinned owner');
   assets.set(tradingSkillAsset, tradingProjection);
-  // Both verified owners ship the same token profile. Resolve it once even inside a shadow root.
+  // Prove the embedded profile against the Base source before serving the shared owner once.
   const baseCss = 'owners/base/packages/views-react/dist/browser-data-view.css';
-  const profile = assets.get('owners/design/profile.css');
+  const baseProfile = readPinnedBytes(join(workspace, 'agentic-base'), ownerRevisions['agentic-base'],
+    'packages/views-react/src/browser/shared-ui-profile.css');
   const bundled = assets.get(baseCss);
-  if (bundled.subarray(0, profile.length).equals(profile) && !/url\(|@import/i.test(profile.toString())) {
-    assets.set(baseCss, Buffer.concat([Buffer.from('@import "../../../../design/profile.css";\n'), bundled.subarray(profile.length)]));
+  if (!baseProfile.length || !bundled.subarray(0, baseProfile.length).equals(baseProfile)) {
+    throw new Error('Base browser stylesheet does not start with its pinned shared profile');
   }
+  assets.set(baseCss, Buffer.concat([Buffer.from('@import "../../../../design/profile.css";\n'), bundled.subarray(baseProfile.length)]));
   for (const name of ['browser-files', 'record-export']) {
     const source = import.meta.resolve('agentic-gateway/transfer/' + name);
     assets.set('owners/gateway/transfer/' + name + '.mjs', await readFile(new URL(source)));

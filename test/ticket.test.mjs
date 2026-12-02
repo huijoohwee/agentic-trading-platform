@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { build, verifyImports, verifyOwner } from '../scripts/build.mjs';
+import { build, ownerRoot, readPinnedBytes, verifyImports, verifyOwner } from '../scripts/build.mjs';
+import ownerRevisions from '../scripts/owner-revisions.json' with { type: 'json' };
 import { assessTicket, readFixture, evaluateFreshness, ticketInputs, utcMillis } from '../src/rules.mjs';
 
 const { destination, assets } = await build();
@@ -90,9 +91,11 @@ test('the sealed graph rejects legacy Sheets imports and modified UI projection 
   const stylesheet = 'packages/views-react/dist/browser-data-view.css';
   const css = baseSources.get(stylesheet);
   const include = '@import "../../../../design/profile.css";\n';
-  if (css.toString().startsWith(include)) {
-    baseSources.set(stylesheet, Buffer.concat([assets.get('owners/design/profile.css'), css.subarray(Buffer.byteLength(include))]));
-  }
+  assert.ok(css.toString().startsWith(include), 'Base uses the same shared Design System profile as the desk');
+  assert.doesNotMatch(css.toString(), /Generated from agentic-design-system@[^;]+; profile sha256/);
+  const baseProfile = readPinnedBytes(join(ownerRoot(), 'agentic-base'), ownerRevisions['agentic-base'],
+    'packages/views-react/src/browser/shared-ui-profile.css');
+  baseSources.set(stylesheet, Buffer.concat([baseProfile, css.subarray(Buffer.byteLength(include))]));
   verifyOwner('agentic-base', baseSources);
   baseSources.set('packages/views-react/dist/browser-data-view.js', Buffer.from('export const mountDataView = () => {};'));
   assert.throws(() => verifyOwner('agentic-base', baseSources), /Owner bytes/);
