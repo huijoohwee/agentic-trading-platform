@@ -14,14 +14,14 @@ const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 // Reviewed pin of the exact Gateway tree Trading consumes (E-57). npm seals the tarball with the lock
 // integrity; the file digests protect the installed manifest, connector and profile bytes against an
 // edited fixture, a forked revision or a local override. No network and no provider call here.
-const REVISION = '068a6083cb92f4ad94fb192020028be54df352fc';
+const REVISION = 'c03e9dac3d35df6c6c7cbad9e6dbc2f4f65575c5';
 const DEP_URL = 'https://codeload.github.com/huijoohwee/agentic-gateway/tar.gz/' + REVISION;
-const LOCK_INTEGRITY = 'sha512-WrkVqOuemd10dz9uy5Zlk9OYzQeu+1A4cAwdJ5eWG/abODp5jauE3UxVYLoKUw/D7+bA0ApR+AotzHxz/nBfBQ==';
+const LOCK_INTEGRITY = 'sha512-/3ACOKe0Cg8QpUrdpJqV4Uft2GvJu5oPhNIdtISiabyL9dCF2u3TCPEcxbKFEMb35H0C/IuYvd9yQhm7eZgqdw==';
 const INSTALLED_VERSION = '0.1.0';
 const INSTALLED_DIGESTS = {
   'transfer/record-export.mjs': '79e108308b536935f48277d956a25a76d0fa9c3fe0a90e2b63cb3645a121c5b8',
   'transfer/browser-files.mjs': '5816be9e6336695bf53e5b4d4d3019e99c1ccb18a8665783ece9471dfa52f595',
-  'package.json': '7be8e8f850d22c576d5d81623485387e7980b1d6aeddad29abb6aace5bc42a0b',
+  'package.json': '6f7638c526521676b719492ec44cfb46aebfac3764924e1cc1250574b789709a',
   'connectors/moomoo-securities-history.mjs': '3006992c4c22f3add8b53ab0752ba9fbb864284b02960b5458dc14a2d70f9e2b',
   'vendor/agentic-base/record-links.mjs': '6937780170163adee7e2c356a9c7769fb0ddfe206c90497fcaa36e8b97f9f046',
   'resolver.mjs': '3beccdaaa511086434c8628edab831ad47ebe3a585c04947fc9020b7f66d4116',
@@ -35,7 +35,7 @@ const INSTALLED_DIGESTS = {
   'connectors/moomoo-rank.mjs': 'df8ceb300faf0624332de33d2efeeaf06db0bb0f949fb145cc7bd8c127985375',
   'connectors/moomoo-calendar.mjs': 'beacefcfdaa850d565001a787ee5222be556f1b2248c8af150723312c3ea7c0f',
   'connectors/moomoo-ipo.mjs': 'fb026793c3aff46d76784ec1f50bc992539babdb0af3b94662c1cd5c0bde29d6',
-  'connectors/moomoo-market-rest.mjs': 'e331a70023985d8e8d05b6408e1506a4d1bbc6a49d5a2b98174058d10d83473d',
+  'connectors/moomoo-market-rest.mjs': '0a78db17eff4986fcebfd18ca140016c5d1f13fc4a597cb4cef5eb0e1eba86e5',
   'connectors/moomoo-indicators.mjs': '6c4b673dd14cf82b39c69071d5bf89a7fce7c3660808234cfd4ca8733a726681',
   'connectors/moomoo-rt-data.mjs': '85c62442350f16d28f3e4b116aa2907e146ec07fd204e168691232e1bc297c28',
   'connectors/moomoo-market-snapshot.mjs': 'c7f3e9287780d8b413657ee50ae7d540c0f435598c3317cf705cea51b67dafbe',
@@ -50,7 +50,7 @@ const INSTALLED_DIGESTS = {
   'connectors/moomoo-search-discovery.mjs': '24dc9763d9b2e6d75ef3479af968c5ea18f80212c6c53673da6e464e7e24255b',
   'connectors/moomoo-fields.json': '5a3adf13c7925ef33884fcbe87b882992a93733933fbd631f572218b6d7c1d13',
   'connectors/moomoo-catalog.json': 'b6046103367e103e9eca1424a1984d35c4cd9ef72ff1813cc1aca3c47dcbfe64',
-  'connectors/profiles.json': '795ecdd823357d65438d6a061e05e58b7b11cc3c6e830d9e9eef2c1fc8a69b32',
+  'connectors/profiles.json': '73d648874fe85d6648773fdd53bb68d4dd2813a0e13a3923adf9f276fe449c35',
   'connectors/moomoo.mjs': '22bd38033b876dde4da4fd035681bad57efb3d5afb5639d12c92eb2257faf1e0',
   'provider-profiles.mjs': '243a2445984b0257fb0d8b56baa33a1f93f52d530a7d4fe4ee99daf45edbe77e',
 };

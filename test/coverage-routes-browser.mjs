@@ -310,7 +310,7 @@ export async function verifyRouteViews(page) {
   await report.getByRole('button', { name: 'Card: quote_history_kline', exact: true }).click();
   const queryDetail = report.getByRole('region', { name: 'Selected query evidence' });
   assert.equal(await queryDetail.locator('dt').count(), 17);
-  await queryDetail.getByText('Historical candle REST read and chart shipped. Native MCP mapping pending.', { exact: true }).waitFor();
+  await queryDetail.getByText('Signed local historical-candle MCP fixture', { exact: true }).waitFor();
   await queryDetail.getByRole('link', { name: 'Open provider route' }).click();
   await routes.locator('tr[aria-selected=true]').getByRole('cell', { name: 'quote_history_kline', exact: true }).waitFor();
   await reportLayout.selectOption('table');

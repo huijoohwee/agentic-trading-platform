@@ -82,12 +82,12 @@ test('the outstanding-query register maps owner plate, rt-data and market snapsh
   const rows = csv.split(/\r?\n/).slice(1).map(line => Array.from(line.matchAll(/"((?:[^"]|"")*)"/g), match => match[1].replaceAll('""', '"')));
   assert.equal(rows.length, 238);
   assert.ok(rows.every(row => row.length === 17));
-  assert.equal(rows.filter(row => row[2] === 'mapped').length, 92);
+  assert.equal(rows.filter(row => row[2] === 'mapped').length, 93);
   assert.equal(rows.filter(row => row[2] === 'mapped' && row[0] === 'REST').length, 67);
   const candidates = rows.filter(row => row[2] === 'candidate');
-  assert.equal(candidates.length, 146);
+  assert.equal(candidates.length, 145);
   assert.equal(candidates.filter(row => row[0] === 'REST').length, 119);
-  assert.equal(candidates.filter(row => row[0] === 'MCP').length, 27);
+  assert.equal(candidates.filter(row => row[0] === 'MCP').length, 26);
   const ownerRest = rows.find(row => row[0] === 'REST' && row[1] === 'GET /api/v1.0/quote/{symbol}/owner-plate');
   assert.deepEqual([ownerRest[2], ownerRest[6], ownerRest[7], ownerRest[8]],
     ['mapped', 'quote_owner_plate', 'Signed local market REST fixture', 'quote:read']);
@@ -247,7 +247,7 @@ test('pinned route inventory reconciles aliases, transport-specific evidence and
     assert.match(route.units, /Documented fields:/, operation);
     assert.equal(route.evidence, 'Signed local market REST fixture', operation);
   }
-  assert.equal(on('MCP').filter(row => row.status === 'mapped').length, 49);
+  assert.equal(on('MCP').filter(row => row.status === 'mapped').length, 50);
   assert.equal(on('REST').filter(row => row.status === 'mapped').length, 111);
   for (const [transport, label] of [['REST', 'GET /api/v1.0/quote/{symbol}/research/analyst-consensus'], ['MCP', 'quote_research_analyst_consensus']]) {
     const consensus = on(transport).find(row => row.label === label);
