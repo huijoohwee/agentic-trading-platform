@@ -316,7 +316,7 @@ async function openDesk() {
       el('place').disabled =
         external() &&
         (selectedFeed()?.currency !== 'USD' || selectedFeed()?.coverage === 'depth');
-      el('prediction').querySelector('button').disabled = el('place').disabled;
+      el('record-prediction').disabled = el('place').disabled;
       el('market-type').value = saved.marketType ?? 'spot';
       el('contract-options').hidden = saved.marketType !== 'perpetual';
       symbol = saved.symbol;

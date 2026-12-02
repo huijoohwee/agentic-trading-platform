@@ -100,6 +100,14 @@ export async function verifyDesk(browser) {
         await page.getByRole('link', { name: 'Open paper trading desk' }).click();
         await page.locator('#storage').filter({ hasText: 'Saved on loopback' }).waitFor();
         await page.locator('#stream').filter({ hasText: 'Synthetic event stream' }).waitFor();
+        const venue = page.getByRole('button', { name: 'Venue', exact: true });
+        await venue.press('Enter');
+        const menu = page.getByRole('menu', { name: 'Venue', exact: true });
+        const selected = menu.getByRole('menuitemradio', { name: 'Local replay', checked: true });
+        await selected.waitFor();
+        assert.equal(await selected.evaluate(node => getComputedStyle(node).borderTopWidth), '1px');
+        await selected.press('Escape');
+        await menu.waitFor({ state: 'hidden' });
         await page.getByRole('navigation', { name: 'Desk sections' }).getByRole('link', { name: 'Market', exact: true }).click();
         assert.ok(await page.locator('#market').evaluate(section => section.getBoundingClientRect().top >=
           document.querySelector('.agentic-toolbar').getBoundingClientRect().bottom), 'Market anchor clears the toolbar');
@@ -144,7 +152,7 @@ export async function verifyDesk(browser) {
         await page.locator('#report').filter({ hasText: 'closed' }).waitFor();
         assert.equal((await read()).session.fills.length, 1);
         await page.locator('#prediction [name=note]').fill('manual signal');
-        await page.locator('#prediction button').click();
+        await page.getByRole('button', { name: 'Record prediction', exact: true }).click();
         await page.locator('#calls .table-view').waitFor();
         assert.equal((await read()).session.predictions[0].note, 'manual signal');
         assert.equal((await read()).session.predictions[0].confidence, 50);
