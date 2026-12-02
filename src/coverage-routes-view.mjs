@@ -1,5 +1,6 @@
 import { downloadRecordView, recordFormats } from '../owners/gateway/transfer/record-export.mjs';
 import { DATA_VIEW_BROWSER_LIMITS, mountDataView, mountRecordViewToolbar } from '../owners/base/packages/views-react/dist/browser-data-view.js';
+import { enhanceSelects } from '../owners/design/site/native-select.js';
 
 const cssUrl = new URL('../owners/base/packages/views-react/dist/browser-data-view.css', import.meta.url);
 
@@ -48,6 +49,7 @@ export function mountCoverageRecords(host, inventory, node, config, inspect) {
   }
   shadow.append(css, localStyle, toolbarHost, searchPanel, filterPanel, measurePanel, content);
   host.append(root, evidence);
+  const dropdowns = enhanceSelects(shadow);
   let layout = config.layout ?? 'table', orientation = 'rows', sorted = false, selected, toolbar, matches = rows;
   const views = [];
 
@@ -148,6 +150,7 @@ export function mountCoverageRecords(host, inventory, node, config, inspect) {
         views.push({ element, handle: mountDataView(element, state) });
       }
     }
+    dropdowns.refresh();
   }
   function filterRows() {
     const related = relatedOption && dimensionFilter.selectedOptions[0] === relatedOption;
@@ -180,6 +183,7 @@ export function mountCoverageRecords(host, inventory, node, config, inspect) {
   }
   return { showRelated, destroy() {
     theme.removeEventListener('change', applyTheme);
+    dropdowns.destroy();
     for (const view of views) view.handle.destroy();
     toolbar?.destroy(); root.remove(); evidence.remove();
   }, open({ key, dimension }) {

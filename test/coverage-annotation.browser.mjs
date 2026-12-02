@@ -1,3 +1,4 @@
+import { chooseDropdown } from './dropdown-browser.mjs';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { createRequire } from 'node:module';
@@ -27,7 +28,7 @@ try {
       await rows.last().scrollIntoViewIfNeeded();
       assert.equal(await rows.count(), 238);
       assert.ok(await rows.last().evaluate(row => row.closest('.route-record-content').scrollTop > 0));
-      await surface.getByLabel('View layout').selectOption('kanban');
+      await chooseDropdown(surface.getByLabel('View layout'), 'kanban');
       const cards = surface.locator('[data-base-card]');
       await cards.last().scrollIntoViewIfNeeded();
       assert.equal(await cards.count(), 238);

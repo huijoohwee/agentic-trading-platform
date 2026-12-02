@@ -1,3 +1,4 @@
+import { chooseDropdown } from './dropdown-browser.mjs';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
@@ -35,7 +36,7 @@ export async function verifyStreamBrowser({ base, audience, request, frameCount 
       else if (type === 'quote') {
         await panel.getByText('302.5', { exact: true }).waitFor();
         if (frameCount > 1) {
-          await panel.getByLabel('Captured frame').selectOption({ index: 1 });
+          await chooseDropdown(panel.getByLabel('Captured frame'), { index: 1 });
           await panel.getByText('308.125', { exact: true }).waitFor();
         }
       }

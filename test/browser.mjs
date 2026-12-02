@@ -1,3 +1,4 @@
+import { chooseDropdown } from './dropdown-browser.mjs';
 import { verifySavedResearch } from './saved-research-browser.mjs';
 import { verifyRouteViews } from './coverage-routes-browser.mjs';
 import { verifyJournalUpdate } from './journal-update-browser.mjs';
@@ -155,7 +156,8 @@ try {
   const devManifest = await (await fetch(origin + '/asset-manifest.json')).json();
   assert.notEqual(devManifest.id, releaseId);
   const policy = (await fetch(origin)).headers.get('content-security-policy');
-  const strict = (await fetch(origin + '/src/browser.mjs')).headers.get('content-security-policy');
+  const journalEntry = Object.keys(devManifest.files).find(path => /^src\/browser\.[a-f0-9]{20}\.mjs$/.test(path));
+  const strict = (await fetch(origin + '/' + journalEntry)).headers.get('content-security-policy');
   assert.equal(policy, strict + "; style-src-elem 'self' 'unsafe-inline'");
   assert.doesNotMatch(strict, /unsafe-inline/);
   for (const [name,viewport,mobile] of [['desktop',{width:1240,height:900},false],['mobile',{width:360,height:780},true]]) {
@@ -167,6 +169,15 @@ try {
     await expectText(page,'offline-status','Offline ready');
     await expectText(page,'state','PASS');
     await page.waitForFunction(() => !document.querySelector('#fields').disabled);
+    assert.equal(await page.locator('#ticket select:visible').count(), 0);
+    for (const label of ['Side', 'Quote metadata']) {
+      const trigger = page.locator('#ticket').getByRole('button', { name: label, exact: true });
+      await trigger.press('Enter');
+      const menu = page.getByRole('menu', { name: label, exact: true });
+      await menu.getByRole('menuitemradio', { checked: true }).waitFor();
+      await page.keyboard.press('Escape');
+      await menu.waitFor({ state: 'hidden' });
+    }
     await checkDashboard(page, mobile ? 1 : 3);
     await verifyTradingSkills(page, mobile);
     await page.locator('#provider-capture > h2').scrollIntoViewIfNeeded();
@@ -224,6 +235,7 @@ try {
     await expectText(page,'state','FAIL');
     assert.equal(await page.locator('#age').textContent(),'301 s');
     await page.getByLabel('Quantity').fill('4');
+    await chooseDropdown(page.locator('#ticket').getByRole('button', { name: 'Side', exact: true }), 'SELL');
     await page.getByRole('button',{name:'Save draft'}).click();
     await expectText(page,'revision','Revision 1');
     await second.getByLabel('Quantity').fill('99');
@@ -234,11 +246,12 @@ try {
     await second.getByRole('button',{name:'Load saved revision'}).click();
     await expectText(second,'revision','Revision 1');
     assert.equal(await second.getByLabel('Quantity').inputValue(),'4');
+    assert.equal(await second.locator('#ticket').getByRole('button', { name: 'Side', exact: true }).getAttribute('data-value'), 'SELL');
     await second.getByLabel('Evaluation time (UTC)').fill('08:59:59');
     await expectText(second,'state','UNKNOWN');
     assert.match(await second.locator('#reason').textContent(), /after the evaluation/);
     await second.getByLabel('Evaluation time (UTC)').fill('09:00:00');
-    await second.getByLabel('Quote metadata').selectOption('missing');
+    await chooseDropdown(second.getByLabel('Quote metadata'), 'missing');
     await expectText(second,'state','UNKNOWN');
     assert.match(await second.locator('#reason').textContent(), /class/);
     await page.close(); await second.close();
@@ -252,6 +265,7 @@ try {
     await reopened.goto(origin); await expectText(reopened,'revision','Revision 1');
     await checkOverlayStyle(reopened);
     assert.equal(await reopened.getByLabel('Quantity').inputValue(),'4');
+    assert.equal(await reopened.locator('#ticket').getByRole('button', { name: 'Side', exact: true }).getAttribute('data-value'), 'SELL');
     assert.equal(await reopened.getByLabel('Evaluation time (UTC)').inputValue(),'09:05:01');
     await expectText(reopened,'state','FAIL');
     await checkDashboard(reopened, name === 'mobile' ? 1 : 3);
@@ -330,7 +344,7 @@ try {
     await reopened.getByRole('button',{name:'Export replay'}).click();
     const bytes = await readFile(await (await file).path());
     const A = JSON.parse(bytes.toString());
-    await reopened.getByLabel('Synthetic run').selectOption('B');
+    await chooseDropdown(reopened.getByLabel('Synthetic run'), 'B');
     await reopened.getByRole('button',{name:'Replay run'}).click();
     await expectText(reopened,'replay-status','Verified run B · 26 synthetic events');
     assert.match(await grid.innerText(),/100,835\.37105/);

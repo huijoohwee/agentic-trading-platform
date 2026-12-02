@@ -1,3 +1,4 @@
+import { chooseDropdown } from './dropdown-browser.mjs';
 import assert from 'node:assert/strict';
 
 export async function verifyOpenOrders(page) {
@@ -33,9 +34,9 @@ export async function verifyOpenOrders(page) {
   await panel.getByText('LIMIT', { exact: true }).waitFor();
   assert.doesNotMatch(await panel.innerText(), /private-[AB]/);
   const layout = panel.getByLabel('View layout');
-  await layout.selectOption('multiDimensional');
+  await chooseDropdown(layout, 'multiDimensional');
   await panel.getByRole('table', { name: 'Saved orders counts' }).waitFor();
-  await layout.selectOption('kanban');
+  await chooseDropdown(layout, 'kanban');
   await panel.getByText('US.FIXTURE', { exact: true }).first().waitFor();
   assert.equal(await account.inputValue(), '');
   assert.equal(await path.inputValue(), '');
@@ -49,7 +50,7 @@ export async function verifyOpenOrders(page) {
   await panel.getByRole('button', { name: 'Clear listing' }).click();
   assert.equal(await status.innerText(), '');
   const source = panel.getByLabel('Saved account data');
-  await source.selectOption('account_orders_history');
+  await chooseDropdown(source, 'account_orders_history');
   await account.fill(id); await market.fill('US');
   const orderHistory = base.replace('orders?', 'orders_history?') + '&start=1&end=5';
   await add(orderHistory, [{ ...order, updated_time: '9007199254740993' }]);
@@ -58,7 +59,7 @@ export async function verifyOpenOrders(page) {
   await historyTable.getByRole('columnheader', { name: /Order creation time/ }).waitFor();
   await historyTable.getByRole('row').filter({ hasText: 'US.FIXTURE' }).press('Enter');
   await panel.getByText('9007199254740993', { exact: true }).waitFor();
-  await source.selectOption('account_fills_history');
+  await chooseDropdown(source, 'account_fills_history');
   assert.equal(await historyTable.count(), 0);
   await account.fill(id); await market.fill('US');
   const fills = orderHistory.replace('orders_history?', 'fills_history?');

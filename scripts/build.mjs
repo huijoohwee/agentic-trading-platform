@@ -247,16 +247,17 @@ export async function assemble({ devDocumentPolicy } = {}) {
     const { code } = await transform(bytes, { sourcefile: path, format: 'esm', target: 'esnext', minify: true });
     assets.set(path, Buffer.from(code));
   }
-  // An older offline worker must not answer the entry request on a newer desk page.
-  const deskEntry = 'src/desk.mjs', deskModule = assets.get(deskEntry);
-  const deskVersion = sha(Buffer.concat([deskModule, Buffer.from(ownerRevisions['agentic-design-system'])]));
-  const deskAsset = `src/desk.${deskVersion.slice(0, 20)}.mjs`;
-  const deskHtml = assets.get('desk.html').toString();
-  const entryTag = `src="./${deskEntry}"`;
-  if (!deskHtml.includes(entryTag)) throw new Error('Missing desk module entry');
-  assets.set('desk.html', Buffer.from(deskHtml.replace(entryTag, `src="./${deskAsset}"`)));
-  assets.delete(deskEntry);
-  assets.set(deskAsset, deskModule);
+  // Older offline workers only intercept the entry URLs in their own sealed inventory.
+  for (const [document, name] of [['desk.html', 'desk'], ['index.html', 'browser'], ['coverage.html', 'coverage-page']]) {
+    const entry = `src/${name}.mjs`, module = assets.get(entry);
+    const html = assets.get(document).toString(), tag = `src="./${entry}"`;
+    if (!module || !html.includes(tag)) throw new Error('Missing module entry for ' + document);
+    const version = sha(Buffer.concat([module, Buffer.from(ownerRevisions['agentic-design-system'])]));
+    const path = `src/${name}.${version.slice(0, 20)}.mjs`;
+    assets.set(document, Buffer.from(html.replace(tag, `src="./${path}"`)));
+    assets.delete(entry);
+    assets.set(path, module);
+  }
   verifyImports(assets);
   const template = await readFile(join(root, 'web/sw.js'), 'utf8');
   const digests = Object.fromEntries([...assets].map(([path, bytes]) => [path, sha(bytes)]));
