@@ -78,7 +78,7 @@ export function readPinnedBytes(repoRoot, revision, path, maxBuffer = 500000) {
 }
 const pins = [
   { repo: 'agentic-base', prefix: 'base', revision: ownerRevisions['agentic-base'],
-    digest: 'b9120f7858aa9e22d9201d92a9992c69c0db77f94ac7d7a8ffcd4b82d8a482f0',
+    digest: '3beca63774765a6e36b388821ac05dae539ca04c430c110174541caaa69d8d6f',
     paths: ['LICENSE', ...['index','record-workspace','record-field-controls','record-fields','record-links','schema','engine','errors','projectors','query','adapters/indexeddb','adapters/memory'].map(name => 'src/' + name + '.mjs'),
       'packages/views-react/dist/browser-data-view.js', 'packages/views-react/dist/browser-data-view.css'] },
   { repo: 'agentic-sheets', prefix: 'sheets', revision: ownerRevisions['agentic-sheets'],
@@ -148,8 +148,11 @@ export async function assemble({ devDocumentPolicy } = {}) {
   const baseCss = 'owners/base/packages/views-react/dist/browser-data-view.css';
   const baseProfile = readPinnedBytes(join(workspace, 'agentic-base'), ownerRevisions['agentic-base'],
     'packages/views-react/src/browser/shared-ui-profile.css');
+  if (!baseProfile.equals(assets.get('owners/design/profile.css'))) {
+    throw new Error('Base and Trading must use the same Design System profile');
+  }
   const bundled = assets.get(baseCss);
-  if (!baseProfile.length || !bundled.subarray(0, baseProfile.length).equals(baseProfile)) {
+  if (!bundled.subarray(0, baseProfile.length).equals(baseProfile)) {
     throw new Error('Base browser stylesheet does not start with its pinned shared profile');
   }
   assets.set(baseCss, Buffer.concat([Buffer.from('@import "../../../../design/profile.css";\n'), bundled.subarray(baseProfile.length)]));
