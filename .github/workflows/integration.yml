@@ -84,7 +84,7 @@ jobs:
           fetch-depth: 1
 
       - name: Qualify registered fleet reuse
-        uses: huijoohwee/agentic-os/.github/actions/fleet-reuse@3ed239e9f3591ade6bfb84b5262e2c0487bd7039
+        uses: huijoohwee/agentic-os/.github/actions/fleet-reuse@8cf8d9b8427ae722a8d5cdbc116166e40ca9aca7
 
       - name: Install dependencies
         run: npm ci --no-audit --no-fund
