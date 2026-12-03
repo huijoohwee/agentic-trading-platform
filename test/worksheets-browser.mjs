@@ -1,9 +1,10 @@
+import { chooseDropdown } from './dropdown-browser.mjs';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
 // Exercise the same offline worksheet entry points in the regression suite and the live dev server.
 export async function verifyWorksheets(page, capture = async () => {}) {
-  await page.getByLabel('Synthetic run').selectOption('B');
+  await chooseDropdown(page.getByLabel('Synthetic run'), 'B');
   await page.getByRole('button', { name: 'Replay run', exact: true }).click();
   await page.waitForFunction(() => JSON.parse(localStorage.getItem('trading-rehearsal/1/last-verified'))?.snapshot.run === 'B'
     && document.getElementById('replay-status').textContent.includes('Verified run B'));
@@ -31,14 +32,14 @@ export async function verifyWorksheets(page, capture = async () => {}) {
     ticks.map(tick => ({ left: tick.getBoundingClientRect().left, right: tick.getBoundingClientRect().right })));
   assert.ok(axes.length > 1 && axes.every((tick, i) => !i || axes[i - 1].right <= tick.left));
   await capture('chart', work);
-  await field('Chart type').selectOption('line');
+  await chooseDropdown(field('Chart type'), 'line');
   await image('Dashboard line chart').waitFor();
   assert.equal(await image('Dashboard line chart').locator('path').count(), 1);
-  await field('Chart type').selectOption('area');
+  await chooseDropdown(field('Chart type'), 'area');
   await image('Dashboard line chart').locator('path:nth-of-type(2)').waitFor();
-  await field('Category').selectOption('type');
+  await chooseDropdown(field('Category'), 'type');
   await tab('Customize').click();
-  await field('Series color').selectOption('rose');
+  await chooseDropdown(field('Series color'), 'rose');
   await field('Show gridlines').uncheck();
   await field('Show values').check();
   const line = image('Dashboard line chart');
@@ -48,7 +49,7 @@ export async function verifyWorksheets(page, capture = async () => {}) {
   assert.equal(await line.locator('line[stroke-width="0.8"]').count(), 0);
   assert.equal(await line.locator('circle').count(), types.length);
   const currentColor = await line.locator('circle').first().getAttribute('fill');
-  await field('Series color').selectOption('green');
+  await chooseDropdown(field('Series color'), 'green');
   await page.waitForFunction(color => document.querySelector('.worksheet-series circle')?.getAttribute('fill') !== color, currentColor);
   const counts = await exportSheet('Export chart data to Sheets');
   assert.equal(counts.rows, types.length + 1);
@@ -57,8 +58,8 @@ export async function verifyWorksheets(page, capture = async () => {}) {
 
   if (await page.evaluate(() => navigator.maxTouchPoints > 0)) await tab('Pivot table').tap();
   else await tab('Pivot table').click();
-  await field('Rows').selectOption('day');
-  await field('Columns').selectOption('type');
+  await chooseDropdown(field('Rows'), 'day');
+  await chooseDropdown(field('Columns'), 'type');
   await table.waitFor();
   const pivotHeaders = await table.getByRole('columnheader').allTextContents();
   assert.deepEqual(new Set(pivotHeaders.slice(1)), new Set(types));
@@ -76,7 +77,7 @@ export async function verifyWorksheets(page, capture = async () => {}) {
   await tab('Fields').click();
   await capture('pivot', work);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
-  await field('Values').selectOption('close');
+  await chooseDropdown(field('Values'), 'close');
   const balances = await exportSheet('Export pivot to Sheets');
   for (let i = 2; i < balances.rows; i++) {
     for (let j = 1; j < balances.columns; j++) {
@@ -86,7 +87,7 @@ export async function verifyWorksheets(page, capture = async () => {}) {
       assert.deepEqual(balances.cells[column + i], expected);
     }
   }
-  await field('Event type filter').selectOption('fill');
+  await chooseDropdown(field('Event type filter'), 'fill');
   const filtered = await exportSheet('Export pivot to Sheets');
   const lastFill = receipts.findLastIndex(r => r.type === 'fill');
   assert.equal(filtered.columns, 2);
@@ -95,13 +96,13 @@ export async function verifyWorksheets(page, capture = async () => {}) {
   await page.reload();
   await tab('Event activity').click();
   await table.waitFor();
-  assert.equal(await field('Values').inputValue(), 'close');
-  assert.equal(await field('Event type filter').inputValue(), 'fill');
+  assert.equal(await field('Values').getAttribute('data-value'), 'close');
+  assert.equal(await field('Event type filter').getAttribute('data-value'), 'fill');
   assert.equal(await tab('Pivot table').getAttribute('aria-selected'), 'true');
   await tab('Options').click();
   assert.equal(await field('Include grand total').isChecked(), true);
   await tab('Daily equity').click();
-  assert.equal(await field('Chart type').inputValue(), 'range');
+  assert.equal(await field('Chart type').getAttribute('data-value'), 'range');
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   return { receipts: receipts.length, dates: dates.length, types: types.length, pivot };
 }

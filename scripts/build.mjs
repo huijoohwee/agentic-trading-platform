@@ -78,17 +78,18 @@ export function readPinnedBytes(repoRoot, revision, path, maxBuffer = 500000) {
 }
 const pins = [
   { repo: 'agentic-base', prefix: 'base', revision: ownerRevisions['agentic-base'],
-    digest: 'b9120f7858aa9e22d9201d92a9992c69c0db77f94ac7d7a8ffcd4b82d8a482f0',
+    digest: 'ca60aecc294f040307119184a28e5f8542d2c5804daf58ecdfd84b7a2be641db',
     paths: ['LICENSE', ...['index','record-workspace','record-field-controls','record-fields','record-links','schema','engine','errors','projectors','query','adapters/indexeddb','adapters/memory'].map(name => 'src/' + name + '.mjs'),
       'packages/views-react/dist/browser-data-view.js', 'packages/views-react/dist/browser-data-view.css'] },
   { repo: 'agentic-sheets', prefix: 'sheets', revision: ownerRevisions['agentic-sheets'],
     digest: '067f22546a65190f7010830ba6b9d9d66b70dd1a67b1c9a32c504c128fb95c69',
     paths: ['LICENSE', 'sheets/core.mjs', 'sheets/schema.mjs', 'sheets/formula.mjs'] },
   { repo: 'agentic-design-system', prefix: 'design', revision: ownerRevisions['agentic-design-system'],
-    digest: '0ec5177632e37b3292babb5b614fc54f409060ba2a0d6a229bdcac9c9efb0ca9',
+    digest: 'aca0eaf2b3bef36d0e5ed88ab756a14e92a155fbc4151a2dd4e3aedd4cc91256',
     paths: ['LICENSE', 'site/annotation-targets.js', 'site/favicon.svg', 'site/vendor/shared-ui-profile.css', 'site/collection-layout.css', 'site/dashboard.mjs', 'site/dashboard-range.mjs', 'site/dashboard-range.css', 'site/THIRD-PARTY-NOTICES.txt',
       'site/panel-section.js', 'site/panel-section.css', 'site/toolbar-icons.js', 'site/icons.json', 'site/key-type-value.js', 'site/floating-panel.js', 'site/floating-panel.css', 'site/hover.css',
-      'site/skills-commands.js', 'site/skills-commands.css', 'site/collection-layout.js', 'site/toolbar.css'] },
+      'site/skills-commands.js', 'site/skills-commands.css', 'site/collection-layout.js', 'site/toolbar.css',
+      'site/native-select.js', 'site/dropdown-menu.js'] },
   { repo: 'agentic-os', prefix: 'os', revision: ownerRevisions['agentic-os'],
     digest: 'f4c81c5c8f1644e22ffa5f1889b745800796e54ebcf643688b4be01eae6d8ffa',
     paths: ['LICENSE', 'catalog/invocation.json', 'skills/trading/SKILL.md'] },
@@ -143,13 +144,18 @@ export async function assemble({ devDocumentPolicy } = {}) {
   const tradingSkillAsset = 'owners/os/skills/trading/SKILL.md';
   if (!tradingProjection.equals(assets.get(tradingSkillAsset))) throw new Error('Trading skill projection differs from its pinned owner');
   assets.set(tradingSkillAsset, tradingProjection);
-  // Both verified owners ship the same token profile. Resolve it once even inside a shadow root.
+  // Prove the embedded profile against the Base source before serving the shared owner once.
   const baseCss = 'owners/base/packages/views-react/dist/browser-data-view.css';
-  const profile = assets.get('owners/design/profile.css');
-  const bundled = assets.get(baseCss);
-  if (bundled.subarray(0, profile.length).equals(profile) && !/url\(|@import/i.test(profile.toString())) {
-    assets.set(baseCss, Buffer.concat([Buffer.from('@import "../../../../design/profile.css";\n'), bundled.subarray(profile.length)]));
+  const baseProfile = readPinnedBytes(join(workspace, 'agentic-base'), ownerRevisions['agentic-base'],
+    'packages/views-react/src/browser/shared-ui-profile.css');
+  if (!baseProfile.equals(assets.get('owners/design/profile.css'))) {
+    throw new Error('Base and Trading must use the same Design System profile');
   }
+  const bundled = assets.get(baseCss);
+  if (!bundled.subarray(0, baseProfile.length).equals(baseProfile)) {
+    throw new Error('Base browser stylesheet does not start with its pinned shared profile');
+  }
+  assets.set(baseCss, Buffer.concat([Buffer.from('@import "../../../../design/profile.css";\n'), bundled.subarray(baseProfile.length)]));
   for (const name of ['browser-files', 'record-export']) {
     const source = import.meta.resolve('agentic-gateway/transfer/' + name);
     assets.set('owners/gateway/transfer/' + name + '.mjs', await readFile(new URL(source)));
@@ -243,6 +249,17 @@ export async function assemble({ devDocumentPolicy } = {}) {
     if (!/^src\/(?:.+-view|desk|desk-.+|rehearsal-.+|market-.+|chart|replay|browser|offline-shell|coverage-page|provider-coverage|research-page|skills-toolbar)\.mjs$/.test(path)) continue;
     const { code } = await transform(bytes, { sourcefile: path, format: 'esm', target: 'esnext', minify: true });
     assets.set(path, Buffer.from(code));
+  }
+  // Older offline workers only intercept the entry URLs in their own sealed inventory.
+  for (const [document, name] of [['desk.html', 'desk'], ['index.html', 'browser'], ['coverage.html', 'coverage-page']]) {
+    const entry = `src/${name}.mjs`, module = assets.get(entry);
+    const html = assets.get(document).toString(), tag = `src="./${entry}"`;
+    if (!module || !html.includes(tag)) throw new Error('Missing module entry for ' + document);
+    const version = sha(Buffer.concat([module, Buffer.from(ownerRevisions['agentic-design-system'])]));
+    const path = `src/${name}.${version.slice(0, 20)}.mjs`;
+    assets.set(document, Buffer.from(html.replace(tag, `src="./${path}"`)));
+    assets.delete(entry);
+    assets.set(path, module);
   }
   verifyImports(assets);
   const template = await readFile(join(root, 'web/sw.js'), 'utf8');

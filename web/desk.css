@@ -87,6 +87,7 @@ form {
 }
 input,
 select,
+.agentic-select-trigger,
 textarea {
   max-width: 100%;
   min-width: 0;

@@ -1,3 +1,4 @@
+import { chooseDropdown } from './dropdown-browser.mjs';
 import assert from 'node:assert/strict';
 
 export async function verifyOfflineWatchlists(page) {
@@ -10,17 +11,17 @@ export async function verifyOfflineWatchlists(page) {
   const name = '選項 & /🪴';
   await directory.setInputFiles(file({ group_list: [{ group_name: name, group_type: 'CUSTOM' }, { group_name: 'All', group_type: 'SYSTEM' }] }));
   await section.getByText('2 saved groups', { exact: true }).waitFor();
-  await groups.selectOption(name);
+  await chooseDropdown(groups, name);
   const raw = '{"ret_code":0,"data":{"security_list":[{"code":"US.TEST","name":"Fixture","stock_type":"DRVT","stock_id":9007199254740993,"strike_price":12.000000000000000001}]}}';
   await members.setInputFiles(file(null, raw));
   await table.getByText('9007199254740993', { exact: true }).waitFor();
   await table.getByText('12.000000000000000001', { exact: true }).waitFor();
   const layout = table.getByLabel('View layout');
-  await layout.selectOption('multiDimensional');
+  await chooseDropdown(layout, 'multiDimensional');
   await table.getByRole('table', { name: 'Watchlist members counts' }).waitFor();
-  await layout.selectOption('kanban');
+  await chooseDropdown(layout, 'kanban');
   await table.getByText('US.TEST', { exact: true }).first().waitFor();
-  await groups.selectOption('All');
+  await chooseDropdown(groups, 'All');
   assert.equal(await table.count(), 0);
   await members.setInputFiles(file({ security_list: [] }));
   await section.getByText('All · 0 saved members', { exact: true }).waitFor();

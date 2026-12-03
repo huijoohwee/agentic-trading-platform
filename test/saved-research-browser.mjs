@@ -1,3 +1,4 @@
+import { chooseDropdown } from './dropdown-browser.mjs';
 import assert from 'node:assert/strict';
 
 export async function verifySavedResearch(page, calendar) {
@@ -60,7 +61,7 @@ export async function verifySavedResearch(page, calendar) {
   await select({ status: 'OK', ledger_revision: 2, provenance: { source: 'PROVIDER', provider: 'book-fixture', operation: 'read.depth' },
     data: { at: book.time_ms, source: 'AUTHENTICATED_ADAPTER', rows: [{ ...book, exchange: 'SEHK' }, { ...book, exchange: '' }], decimals: [{}, {}] } });
   await view.getByRole('img', { name: /Order book depth diagram/ }).waitFor();
-  await view.getByLabel('Exchange book').selectOption('1');
+  await chooseDropdown(view.getByLabel('Exchange book'), '1');
   await view.getByRole('heading', { name: /Aggregated book · First 10 levels/ }).waitFor();
   const bar = { symbol: 'US.QQQ', time_ms: 1780469195226, market_date: null, utc_offset_minutes: null, ktype: 110,
     autype: 1, extended_time: 0, pred_side: 0, open: '12.0', high: '13', low: '11', close: '12.30001',

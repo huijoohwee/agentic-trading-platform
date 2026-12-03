@@ -99,7 +99,7 @@
     <form id="prediction"><div class="pair"><label>Direction<select name="direction"><option value="up">Up</option><option value="down">Down</option></select></label>
       <label>Horizon<select name="horizon"></select></label></div>
       <label>Confidence <output id="confidence-readout">50%</output><input type="range" name="confidence" min="0" max="100" value="50"></label>
-      <label>Hypothesis or model version<input name="note" maxlength="240"></label><button class="agentic-form-control">Record prediction</button></form>
+      <label>Hypothesis or model version<input name="note" maxlength="240"></label><button type="submit" id="record-prediction" class="agentic-form-control">Record prediction</button></form>
     <p id="hit-rate"></p><div id="calls"></div></section>
   <footer><span id="stream" role="status">Opening market…</span><span id="storage" role="status">Opening session…</span></footer>
 </main>

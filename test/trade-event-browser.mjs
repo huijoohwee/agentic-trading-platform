@@ -1,3 +1,4 @@
+import { chooseDropdown } from './dropdown-browser.mjs';
 import assert from 'node:assert/strict';
 
 const accountId = '987654321098765433', stamp = '9007199254740993';
@@ -42,7 +43,7 @@ export async function verifyTradeEvents(page) {
       json('future.json', { ...corrected, event_type: 'EVENT_FUTURE' })]);
     await status.filter({ hasText: '2 unique · 1 duplicate · 1 unsupported' }).waitFor();
     await output.getByRole('heading', { name: 'Order accepted' }).waitFor();
-    await output.getByLabel('Event', { exact: true }).selectOption('1');
+    await chooseDropdown(output.getByLabel('Event', { exact: true }), '1');
     await output.getByRole('heading', { name: 'Fill corrected' }).waitFor();
     await output.locator('summary').click();
     assert.match(await output.innerText(), /38\.999999999999999 · CHANGED/);
@@ -57,7 +58,7 @@ export async function verifyTradeEvents(page) {
     assert.equal(await output.innerText(), ''); assert(!(await panel.innerText()).includes('private amended note'));
     await select([first], '987654321098765432');
     await status.filter({ hasText: 'account differs' }).waitFor(); assert.equal(await output.innerText(), '');
-    await format.selectOption('crypto');
+    await chooseDropdown(format, 'crypto');
     const binary = Buffer.from('CgNldnQiQQoDb3JkEAEaA0JUQyIDVVNEKhQxLjAwMDAwMDAwMDAwMDAwMDAwMTIBMjgBQAJYgYCAgICAgBBgAGoBMXIDMS4wMARSNQoDb3JkEgRmaWxsGhQxLjAwMDAwMDAwMDAwMDAwMDAwMSIBMSoBMTABSgQxLjAwUgRmbG93', 'base64');
     const report = { name: 'partial.pb', mimeType: 'application/octet-stream', buffer: binary };
     await files.setInputFiles([report, { ...report, name: 'copy.pb' }]); await show.click();
@@ -71,7 +72,7 @@ export async function verifyTradeEvents(page) {
     await show.click(); await status.filter({ hasText: 'Conflicting copies' }).waitFor();
     assert.equal(await output.innerText(), '');
     await summary.click(); await page.waitForFunction(() => !document.querySelector('#private-trade-events section')?.childElementCount);
-    await summary.click(); await format.selectOption('securities'); await select([first]);
+    await summary.click(); await chooseDropdown(format, 'securities'); await select([first]);
     await output.getByRole('heading', { name: 'Fill corrected' }).waitFor();
     await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide'))); await page.waitForFunction(() => !document.querySelector('#private-trade-events section')?.childElementCount);
     const persisted = JSON.stringify(await page.context().storageState({ indexedDB: true })) +

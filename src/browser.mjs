@@ -3,8 +3,10 @@ import { assessTicket, readFixture, ticketInputs, utcMillis } from './rules.mjs'
 import { createTicketStore } from './tickets.mjs';
 import { prepareOffline } from './offline-shell.mjs';
 import { mountTradingDashboard } from './dashboard.mjs';
+import { enhanceSelects } from '../owners/design/site/native-select.js';
 
 mountTradingDashboard(document);
+const dropdowns = enhanceSelects(document);
 // Native toggle covers pointer, touch and keyboard, including rehearsal tables added after startup.
 document.addEventListener('toggle', ({ target }) => {
   if (!target.matches('details[data-agentic-section]')) return;
@@ -103,6 +105,7 @@ async function start() {
   function fill(values) {
     for (const name of ['side', 'quantity', 'limitPrice', 'metadata']) field(name).value = values[name];
     field('evaluationTime').value = values.evaluationAt.slice(11, 19);
+    dropdowns.refresh();
   }
 
   function renderCheck() {

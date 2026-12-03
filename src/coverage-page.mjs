@@ -1,9 +1,11 @@
 import { mountDashboardPage } from './dashboard.mjs';
 import { prepareOffline } from './offline-shell.mjs';
+import { enhanceSelects } from '../owners/design/site/native-select.js';
 
 const host = document.createElement('div');
 host.id = 'coverage-body';
 mountDashboardPage(document, { sections: host });
+enhanceSelects(host);
 void prepareOffline(document.getElementById('offline-status'));
 
 async function openCoverage() {

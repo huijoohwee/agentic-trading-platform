@@ -4,10 +4,16 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { serve } from '../scripts/serve.mjs';
 import { verifyTradingSkills } from './skills-browser.mjs';
+async function chooseDeskOption(page, select, value) {
+  const trigger = select.locator('xpath=following-sibling::button[1]');
+  await trigger.press('Enter');
+  await page.getByRole('menu').locator('button[role="menuitemradio"][value="' + value + '"]').click();
+  assert.equal(await select.inputValue(), value);
+}
 async function verifyPlaybookDesk(page) {
   const panel = page.locator('#playbook');
   const status = panel.locator('#playbook-status');
-  const choose = panel.getByLabel('Evidence source');
+  const choose = panel.locator('#playbook-source');
   const posture = panel.locator('#playbook-posture');
   const sectors = panel.getByRole('table', { name: 'Sector strength', exact: true });
   const checks = panel.getByRole('table', { name: 'Pre-order checks', exact: true });
@@ -27,11 +33,11 @@ async function verifyPlaybookDesk(page) {
     await checks.getByRole('row').filter({ hasText: 'PB-C0' + index }).getByText('PASS', { exact: true }).waitFor();
   for (const date of ['2026-11-19T15:00:00Z', '2026-11-19T14:59:00Z', '2026-11-24'])
     assert.ok(await source.locator('time[datetime="' + date + '"]').count(), date);
-  await choose.selectOption('cloud');
+  await chooseDeskOption(page, choose, 'cloud');
   await status.filter({ hasText: 'Cloud fixture · synthetic' }).waitFor();
   await posture.getByText('AA Trading v6 / Portfolio v3', { exact: true }).waitFor();
   assert.equal(await source.getByText('25', { exact: true }).count(), 1);
-  await choose.selectOption('saved');
+  await chooseDeskOption(page, choose, 'saved');
   await status.getByText('No saved audit on this device.', { exact: true }).waitFor();
   assert.equal(await panel.locator('#playbook-evidence').isVisible(), false);
 
@@ -63,7 +69,7 @@ async function verifyPlaybookDesk(page) {
   await posture.getByText('directive expired', { exact: true }).waitFor();
   assert.equal(await posture.locator('time[datetime="2026-11-19T14:45:00Z"]').count(), 1);
   await checks.getByRole('row').filter({ hasText: 'PB-C01' }).getByText('UNKNOWN', { exact: true }).waitFor();
-  await panel.getByLabel('Reviewed ticket').selectOption('T-PB10-SECOND');
+  await chooseDeskOption(page, panel.locator('#playbook-ticket'), 'T-PB10-SECOND');
   await checks.getByRole('row').filter({ hasText: 'PB-C02' }).getByText('FAIL', { exact: true }).waitFor();
   assert.match(await panel.locator('#playbook-ticket-status').innerText(), /T-PB10-SECOND.*FAIL/);
   await panel.getByText('Evidence digests', { exact: true }).click();
@@ -94,6 +100,17 @@ export async function verifyDesk(browser) {
         await page.getByRole('link', { name: 'Open paper trading desk' }).click();
         await page.locator('#storage').filter({ hasText: 'Saved on loopback' }).waitFor();
         await page.locator('#stream').filter({ hasText: 'Synthetic event stream' }).waitFor();
+        const venue = page.getByRole('button', { name: 'Venue', exact: true });
+        await venue.waitFor();
+        assert.equal(await venue.getAttribute('data-agentic-select'), 'true');
+        assert.equal(await page.locator('#venue').isVisible(), false);
+        await venue.press('Enter');
+        const menu = page.getByRole('menu', { name: 'Venue', exact: true });
+        const selected = menu.getByRole('menuitemradio', { name: 'Local replay', checked: true });
+        await selected.waitFor();
+        assert.equal(await selected.evaluate(node => getComputedStyle(node).borderTopWidth), '1px');
+        await selected.press('Escape');
+        await menu.waitFor({ state: 'hidden' });
         await page.getByRole('navigation', { name: 'Desk sections' }).getByRole('link', { name: 'Market', exact: true }).click();
         assert.ok(await page.locator('#market').evaluate(section => section.getBoundingClientRect().top >=
           document.querySelector('.agentic-toolbar').getBoundingClientRect().bottom), 'Market anchor clears the toolbar');
@@ -110,10 +127,10 @@ export async function verifyDesk(browser) {
           await page.locator('#stream').filter({ hasText: 'Synthetic event stream' }).waitFor();
         }
         await page.locator('#search').fill('bir');
-        await page.locator('#instrument').selectOption('BIR.USD');
+        await chooseDeskOption(page, page.locator('#instrument'), 'BIR.USD');
         await wait(() => document.querySelector('#symbol').textContent === 'BIR.USD');
-        await page.locator('#frame').selectOption('3h');
-        await page.locator('#preset').selectOption('Momentum');
+        await chooseDeskOption(page, page.locator('#frame'), '3h');
+        await chooseDeskOption(page, page.locator('#preset'), 'Momentum');
         await page.locator('[data-pane=macd]').waitFor();
         await page.locator('#expand').click();
         assert.equal(await page.locator('#expand').getAttribute('aria-pressed'), 'true');
@@ -124,13 +141,13 @@ export async function verifyDesk(browser) {
         await page.locator('#place').click();
         await wait(() => document.querySelector('#notice').textContent === 'FILLED');
         assert.equal((await read()).session.fills.length, 1);
-        await page.locator('#ticket [name=type]').selectOption('LIMIT');
+        await chooseDeskOption(page, page.locator('#ticket [name=type]'), 'LIMIT');
         await page.locator('#ticket [name=trigger]').fill('0.5');
         await page.locator('#place').click();
         await page.locator('#working button').waitFor();
         await page.locator('#working button').click();
         await wait(() => document.querySelector('#notice').textContent === 'CANCELLED');
-        await page.locator('#ticket [name=type]').selectOption('STOP');
+        await chooseDeskOption(page, page.locator('#ticket [name=type]'), 'STOP');
         await page.locator('#ticket [name=trigger]').fill('800');
         await page.locator('#place').click();
         await page.locator('#working button').waitFor();
@@ -138,7 +155,7 @@ export async function verifyDesk(browser) {
         await page.locator('#report').filter({ hasText: 'closed' }).waitFor();
         assert.equal((await read()).session.fills.length, 1);
         await page.locator('#prediction [name=note]').fill('manual signal');
-        await page.locator('#prediction button').click();
+        await page.getByRole('button', { name: 'Record prediction', exact: true }).click();
         await page.locator('#calls .table-view').waitFor();
         assert.equal((await read()).session.predictions[0].note, 'manual signal');
         assert.equal((await read()).session.predictions[0].confidence, 50);
