@@ -20,6 +20,7 @@ export function mountCoverageRecords(host, inventory, node, config, inspect) {
   content.className = 'route-record-content';
   const theme = matchMedia('(prefers-color-scheme: dark)');
   function applyTheme() {
+    root.dataset.theme = theme.matches ? 'dark' : 'light';
     if (theme.matches) root.dataset.darkVariant = 'black';
     else delete root.dataset.darkVariant;
   }
