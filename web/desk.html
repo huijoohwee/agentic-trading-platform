@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="./owners/design/profile.css"><link rel="stylesheet" href="./owners/design/site/collection-layout.css">
   <link rel="stylesheet" href="./owners/design/site/toolbar.css">
   <link rel="stylesheet" href="./trading.css">
-  <link rel="stylesheet" href="./desk.css"><script type="module" src="./src/desk.mjs"></script>
+  <link rel="stylesheet" href="./desk.css"><link rel="stylesheet" href="./owners/design/site/calendar.css"><script type="module" src="./src/desk.mjs"></script>
   <script type="module" src="./src/skills-toolbar.mjs"></script>
 </head>
 <body data-agentic-typography>
@@ -83,7 +83,7 @@
     <output id="report" role="status"></output><pre id="logs"></pre></section>
   <section id="historical-research" class="agentic-collection-item"><h2>Historical research</h2>
     <form id="historical"><div class="pair"><label>Hypothesis<select id="hypothesis"></select></label><label>Research capital (quote units)<input name="capital" type="number" value="100000" min="1" max="1000000000" required></label>
-    <label>Start UTC<input name="start" type="date" required></label><label>End UTC (inclusive)<input name="end" type="date" required></label>
+    <div data-research-date="start"><input name="start" type="hidden"></div><div data-research-date="end"><input name="end" type="hidden"></div>
     <label>Venue<input name="venue" list="research-venues" maxlength="45" value="uniswap-v3-500" required></label><label>Instrument or spot basket leader<input name="symbol" placeholder="Catalog default"></label>
     <label>Matched carry venue for hypothesis 12<input name="carryVenue" maxlength="45" placeholder="Same as venue" list="research-venues"></label>
     <label>Spot venue for hypotheses 8 and 19<input name="spotVenue" maxlength="45" placeholder="Same as venue" list="research-venues"></label>

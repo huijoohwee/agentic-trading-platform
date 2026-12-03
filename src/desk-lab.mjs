@@ -2,6 +2,7 @@ import { registerActions, deskActions } from './desk-actions.mjs';
 import { hypotheses } from './research-catalog.mjs';
 import { bindWorkbookExport } from './rehearsal-workbook.mjs';
 import { renderTable } from './desk-panels.mjs';
+import { createCalendarNavigator } from '../owners/design/site/calendar.mjs';
 const el = (id) => document.getElementById(id);
 export function bindLab(client, onOverlay, displayRunChart) {
   let active, interval, request, trace, reference, pendingHypothesis, chartVersion = 0, queueVersion = 0;
@@ -44,8 +45,20 @@ export function bindLab(client, onOverlay, displayRunChart) {
     form = el('historical').elements;
   for (const s of hypotheses) h.add(new Option(s.id + '. ' + s.name + ' · ' + s.base + ' ' + s.marketType + ' · ' + s.frame + ' · v' + s.version, s.id));
   const date = new Date();
-  form.start.value = '2021-01-01';
-  form.end.value = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 0)).toISOString().slice(0, 10);
+  const end = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 0)).toISOString().slice(0, 10);
+  for (const [name, label, value] of [
+    ['start', 'Start UTC', '2021-01-01'],
+    ['end', 'End UTC (inclusive)', end],
+  ]) {
+    const input = form.namedItem(name);
+    input.value = value;
+    const calendar = createCalendarNavigator(input.ownerDocument, {
+      label, value, max: '9999-12-31', referenceDay: value,
+      referenceLabel: 'Use initial date',
+      onSelect(day) { input.value = day; },
+    });
+    input.after(calendar.element);
+  }
   el('save-source').onclick = async () => {
     try {
       const strategy = await human(
