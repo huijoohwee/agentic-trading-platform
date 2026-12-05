@@ -18,7 +18,7 @@
     "sync:canonical": "agentic-os canonical-sync",
     "dev": "node scripts/serve.mjs",
     "build": "node scripts/build.mjs",
-    "check": "node --test test/*.test.mjs",
+    "check": "node scripts/check-line-budget.mjs && node --test test/*.test.mjs",
     "check:browser": "node test/browser.mjs",
     "check:runtime-browser": "node test/runtime-browser.mjs",
     "check:runtime": "node --test test/runtime-*.test.mjs test/paper-guard.test.mjs test/forward-runtime.test.mjs test/skill-package.test.mjs",

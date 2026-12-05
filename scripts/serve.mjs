@@ -1,16 +1,20 @@
+import { validateContentSecurityPolicy } from 'agentic-os/content-security-policy';
 import { previewRevisionHeaders } from 'agentic-os/dev-release';
-import ownerRevisions from './owner-revisions.json' with { type: 'json' };
 import { observerEnvironment } from './observer-server.mjs';
 import { serveAssets } from './local-server.mjs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { assemble, ownerRoot, readPinnedBytes, root } from './build.mjs';
+import { assemble, root } from './build.mjs';
+
+const LOCAL_FIRST_CSP = validateContentSecurityPolicy(
+  "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; worker-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+);
+const LOCAL_FIRST_DEV_CSP = validateContentSecurityPolicy(
+  `${LOCAL_FIRST_CSP}; style-src-elem 'self' 'unsafe-inline'`
+);
 
 export async function loadCommercePolicies() {
-  const revision = ownerRevisions['agentic-commerce-os'];
-  const path = 'src/local-first/content-security-policy.ts';
-  const source = readPinnedBytes(join(ownerRoot(), 'agentic-commerce-os'), revision, path, 8192);
-  return import('data:text/javascript;base64,' + source.toString('base64'));
+  return { LOCAL_FIRST_CSP, LOCAL_FIRST_DEV_CSP };
 }
 
 export async function serve(

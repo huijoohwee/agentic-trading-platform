@@ -75,14 +75,6 @@ jobs:
           path: owners/agentic-os
           fetch-depth: 1
 
-      - name: Checkout agentic-commerce-os owner bytes
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          repository: huijoohwee/agentic-commerce-os
-          ref: ${{ fromJSON(steps.owners.outputs.pins)['agentic-commerce-os'] }}
-          path: owners/agentic-commerce-os
-          fetch-depth: 1
-
       - name: Qualify registered fleet reuse
         uses: huijoohwee/agentic-os/.github/actions/fleet-reuse@b1c7ec9f31d66d5fe0514c49bdc82a7b179b675e
 
