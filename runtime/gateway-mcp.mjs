@@ -2,7 +2,7 @@ import { discoverPortableQuotes } from './portable-quote.mjs';
 import { boundedJson, id, requireThat } from './core.mjs';
 
 import {actionFor} from '../src/desk-actions.mjs';
-const PROTOCOLS = ['2025-03-26', '2025-06-18', '2025-11-25'];
+const PROTOCOLS = ['2025-03-26', '2025-06-18', '2025-11-25', '2026-07-28'];
 const SEMANTIC_SCHEMA = {
   type: 'object',
   properties: {

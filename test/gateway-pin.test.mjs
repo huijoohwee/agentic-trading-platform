@@ -14,14 +14,14 @@ const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 // Reviewed pin of the exact Gateway tree Trading consumes (E-57). npm seals the tarball with the lock
 // integrity; the file digests protect the installed manifest, connector and profile bytes against an
 // edited fixture, a forked revision or a local override. No network and no provider call here.
-const REVISION = 'c03e9dac3d35df6c6c7cbad9e6dbc2f4f65575c5';
+const REVISION = '8a6c280a80c4afaa0ee13c8bcc6e27759d3d7b48';
 const DEP_URL = 'https://codeload.github.com/huijoohwee/agentic-gateway/tar.gz/' + REVISION;
-const LOCK_INTEGRITY = 'sha512-/3ACOKe0Cg8QpUrdpJqV4Uft2GvJu5oPhNIdtISiabyL9dCF2u3TCPEcxbKFEMb35H0C/IuYvd9yQhm7eZgqdw==';
+const LOCK_INTEGRITY = 'sha512-q8hKrGKAA36l68vzjTiSmm5hzSmLOUARCR4diVMSDQYCPrPxH1sP5YXD3G/1+DFtZPu7exngm0dlRWNzUdXf0A==';
 const INSTALLED_VERSION = '0.1.0';
 const INSTALLED_DIGESTS = {
   'transfer/record-export.mjs': '79e108308b536935f48277d956a25a76d0fa9c3fe0a90e2b63cb3645a121c5b8',
   'transfer/browser-files.mjs': '5816be9e6336695bf53e5b4d4d3019e99c1ccb18a8665783ece9471dfa52f595',
-  'package.json': '6f7638c526521676b719492ec44cfb46aebfac3764924e1cc1250574b789709a',
+  'package.json': '8c81b1e2c6797a69c4de14879312ec44e1ea085901c1e8d7344ccedb01cf1f53',
   'connectors/moomoo-securities-history.mjs': '3006992c4c22f3add8b53ab0752ba9fbb864284b02960b5458dc14a2d70f9e2b',
   'vendor/agentic-base/record-links.mjs': '6937780170163adee7e2c356a9c7769fb0ddfe206c90497fcaa36e8b97f9f046',
   'resolver.mjs': '3beccdaaa511086434c8628edab831ad47ebe3a585c04947fc9020b7f66d4116',
@@ -50,9 +50,9 @@ const INSTALLED_DIGESTS = {
   'connectors/moomoo-search-discovery.mjs': '24dc9763d9b2e6d75ef3479af968c5ea18f80212c6c53673da6e464e7e24255b',
   'connectors/moomoo-fields.json': '5a3adf13c7925ef33884fcbe87b882992a93733933fbd631f572218b6d7c1d13',
   'connectors/moomoo-catalog.json': 'b6046103367e103e9eca1424a1984d35c4cd9ef72ff1813cc1aca3c47dcbfe64',
-  'connectors/profiles.json': '73d648874fe85d6648773fdd53bb68d4dd2813a0e13a3923adf9f276fe449c35',
+  'connectors/profiles.json': '5c9afb5e3af5c9c37eea79d9975f5672230804b235c5976b470662fc78fb63a5',
   'connectors/moomoo.mjs': '22bd38033b876dde4da4fd035681bad57efb3d5afb5639d12c92eb2257faf1e0',
-  'provider-profiles.mjs': '243a2445984b0257fb0d8b56baa33a1f93f52d530a7d4fe4ee99daf45edbe77e',
+  'provider-profiles.mjs': '69237f9b403064a3fde7cfe516508d83632b83c33fa631495c65dbd88a062be0',
 };
 
 function guardDependency(url) {

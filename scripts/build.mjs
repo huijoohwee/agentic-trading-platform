@@ -82,10 +82,10 @@ const pins = [
     paths: ['LICENSE', ...['index','record-workspace','record-field-controls','record-fields','record-links','schema','engine','errors','projectors','query','adapters/indexeddb','adapters/memory'].map(name => 'src/' + name + '.mjs'),
       'packages/views-react/dist/browser-data-view.js', 'packages/views-react/dist/browser-data-view.css'] },
   { repo: 'agentic-sheets', prefix: 'sheets', revision: ownerRevisions['agentic-sheets'],
-    digest: '067f22546a65190f7010830ba6b9d9d66b70dd1a67b1c9a32c504c128fb95c69',
+    digest: '7394aae6ee7d831e76e428e3bdc6b4852e0a0ded579ee5e81462a8a49f735367',
     paths: ['LICENSE', 'sheets/core.mjs', 'sheets/schema.mjs', 'sheets/formula.mjs'] },
   { repo: 'agentic-design-system', prefix: 'design', revision: ownerRevisions['agentic-design-system'],
-    digest: '6bf83aabe943669c23d1c7f70fde882aa6f364b902ac15261c2262bd19f52db7',
+    digest: '1c21424c05f3bd7595e61f966c0f6175fe37b3f4ff7a666bee2c1adb930e4eab',
     paths: ['LICENSE', 'site/annotation-targets.js', 'site/favicon.svg', 'site/vendor/shared-ui-profile.css', 'site/collection-layout.css', 'site/dashboard.mjs', 'site/dashboard-range.mjs', 'site/dashboard-range.css', 'site/THIRD-PARTY-NOTICES.txt',
       'site/panel-section.js', 'site/panel-section.css', 'site/toolbar-icons.js', 'site/icons.json', 'site/key-type-value.js', 'site/floating-panel.js', 'site/floating-panel.css', 'site/hover.css',
       'site/skills-commands.js', 'site/skills-commands.css', 'site/collection-layout.js', 'site/toolbar.css',
@@ -168,7 +168,7 @@ export async function assemble({ devDocumentPolicy } = {}) {
     ...['setup-input', 'setups', 'setup-fixtures'].map(name => 'src/' + name + '.mjs'),
     'src/exit-escalation-fixtures.mjs', 'src/long-call.mjs', 'src/playbook-policy.json',
     'src/desk-playbook.mjs', 'src/audit-view.mjs', 'src/local-audit.mjs', 'src/landing.mjs', 'src/audit-fixture.json',
-    'src/forward-schedule.mjs', 'src/forward-rehearsal.mjs', 'src/competition-rules.mjs', 'src/replay.mjs', 'src/rehearsal-view.mjs', 'src/rehearsal-dashboard.mjs', 'src/rehearsal-workbook.mjs', 'src/rehearsal-analysis.mjs', 'src/rehearsal-worksheets.mjs', 'src/rehearsal-tables.mjs', 'src/rehearsal.json', 'src/runtime-view.mjs', 'src/simulator-receipt-view.mjs', 'src/private-receipt-view.mjs', 'src/trade-event-view.mjs', 'src/skills-toolbar.mjs', 'src/skills-panel.mjs', 'src/provider-coverage.mjs', 'src/moomoo-research-tools.mjs', 'src/coverage-view.mjs', 'src/coverage-routes-view.mjs', 'src/provider-capture.mjs', 'src/capture-view.mjs', 'src/provider-hosted.mjs', 'src/hosted-view.mjs', 'src/moomoo-desk-view.mjs', 'src/desk-diagrams.mjs', 'src/quote-display.mjs', 'src/quote-push-view.mjs', 'src/research-page.mjs', 'src/research-page-view.mjs'];
+    'src/forward-schedule.mjs', 'src/forward-rehearsal.mjs', 'src/competition-rules.mjs', 'src/replay.mjs', 'src/rehearsal-view.mjs', 'src/rehearsal-dashboard.mjs', 'src/rehearsal-workbook.mjs', 'src/rehearsal-analysis.mjs', 'src/rehearsal-worksheets.mjs', 'src/rehearsal-tables.mjs', 'src/rehearsal.json', 'src/runtime-view.mjs', 'src/simulator-receipt-view.mjs', 'src/private-receipt-view.mjs', 'src/trade-event-view.mjs', 'src/skills-toolbar.mjs', 'src/skills-panel.mjs', 'src/provider-coverage.mjs', 'src/moomoo-research-tools.mjs', 'src/coverage-view.mjs', 'src/coverage-routes-view.mjs', 'src/provider-capture.mjs', 'src/capture-view.mjs', 'src/provider-hosted.mjs', 'src/hosted-view.mjs', 'src/moomoo-desk-view.mjs', 'src/desk-diagrams.mjs', 'src/quote-display.mjs', 'src/quote-push-view.mjs', 'src/research-page.mjs', 'src/research-page-validators.mjs', 'src/research-page-view.mjs'];
   for (const path of files) assets.set(path.replace(/^web\//, ''), await readFile(join(root, path)));
   assets.set('src/watchlist-view.mjs', await readFile(join(root, 'src/watchlist-view.mjs')));
   assets.set('src/open-orders-view.mjs', await readFile(join(root, 'src/open-orders-view.mjs')));
@@ -246,7 +246,7 @@ export async function assemble({ devDocumentPolicy } = {}) {
   // Compact the dashboard views for the sealed offline download. Keep module boundaries for lazy loading.
   const { transform } = await import('esbuild');
   for (const [path, bytes] of assets) {
-    if (!/^src\/(?:.+-view|desk|desk-.+|rehearsal-.+|market-.+|chart|replay|browser|offline-shell|coverage-page|provider-coverage|research-page|skills-toolbar)\.mjs$/.test(path)) continue;
+    if (!/^src\/(?:.+-view|desk|desk-.+|rehearsal-.+|market-.+|chart|replay|browser|offline-shell|coverage-page|provider-coverage|research-page(?:-validators)?|skills-toolbar)\.mjs$/.test(path)) continue;
     const { code } = await transform(bytes, { sourcefile: path, format: 'esm', target: 'esnext', minify: true });
     assets.set(path, Buffer.from(code));
   }

@@ -1,7 +1,6 @@
 {
   "agentic-base": "3fbde9cd40ada9f6bca9b0b3c12136a3f3b0ced5",
-  "agentic-sheets": "349b43ccadbec4edf107cfef9f0c09fc1715f9f2",
-  "agentic-design-system": "054c6eeced28a145ff262f05e47af97c0657855d",
-  "agentic-os": "8cf8d9b8427ae722a8d5cdbc116166e40ca9aca7",
-  "agentic-commerce-os": "aa4151f82816c0e18796549a2be0e861d0e772d7"
+  "agentic-sheets": "f3f613e3b4ce2563f1b34ed99fb8446978be68ec",
+  "agentic-design-system": "e30a5b39fc7a4b70d227b26db05ff9ea280f868a",
+  "agentic-os": "b1c7ec9f31d66d5fe0514c49bdc82a7b179b675e"
 }
