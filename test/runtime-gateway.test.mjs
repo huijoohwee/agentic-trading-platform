@@ -212,9 +212,15 @@ test('discovery and tools/list expose metadata without dispatch authority', asyn
 
 test('MCP initialize negotiates a pinned protocol and rejects unknown methods', async t => {
   const f = fixture(t), mcp = createGatewayMcp({ gateway: f.gateway() });
+  assert.ok(mcp.protocols.includes('2026-07-28'));
   const init = await mcp.handle({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18' } }, AUTH);
   assert.equal(init.result.protocolVersion, '2025-06-18');
   assert.equal(init.result.capabilities.tools.listChanged, false);
+  const init2026 = await mcp.handle({ jsonrpc: '2.0', id: 3, method: 'initialize', params: { protocolVersion: '2026-07-28' } }, AUTH);
+  assert.equal(init2026.result.protocolVersion, '2026-07-28');
+  assert.equal(init2026.result.capabilities.tools.listChanged, false);
+  const fallback = await mcp.handle({ jsonrpc: '2.0', id: 4, method: 'initialize', params: { protocolVersion: '2099-01-01' } }, AUTH);
+  assert.equal(fallback.result.protocolVersion, '2026-07-28');
   const unknown = await mcp.handle({ jsonrpc: '2.0', id: 2, method: 'sampling/createMessage' }, AUTH);
   assert.equal(unknown.error.code, -32601);
   const notification = await mcp.handle({ jsonrpc: '2.0', method: 'notifications/initialized' }, AUTH);
