@@ -1,8 +1,9 @@
 # Trading skill consumer snapshot
 
-The authoritative skill is [Agentic OS `skills/trading/SKILL.md`](https://github.com/huijoohwee/agentic-os/blob/3cf00a57d87a3a585d3c49d4684a2e55a940af39/skills/trading/SKILL.md).
-This repository's [`INSTRUCTIONS.md`](INSTRUCTIONS.md) is a byte-for-byte consumer snapshot served by the
-Trading desk; it is not an independently editable skill source.
+The authoritative skill is indexed as [`skill/trading`](https://github.com/huijoohwee/agentic-gateway/blob/1ac83d0a593bc63fa811a8a1127d4375354d5b5d/references/README.md#skilltrading).
+Gateway pins the owner revision and content digest. This repository's
+[`INSTRUCTIONS.md`](INSTRUCTIONS.md) is a byte-for-byte consumer snapshot served by the Trading desk; it is
+not an independently editable skill source.
 
 The current owner pin is `agentic-os@3cf00a57d87a3a585d3c49d4684a2e55a940af39` in
 [`scripts/owner-revisions.json`](../../scripts/owner-revisions.json). The pinned owner bytes and local
