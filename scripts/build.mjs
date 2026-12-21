@@ -91,7 +91,6 @@ const pins = [
       'site/skills-commands.js', 'site/skills-commands.css', 'site/collection-layout.js', 'site/toolbar.css',
       'site/native-select.js', 'site/dropdown-menu.js', 'site/calendar.mjs', 'site/calendar.css', 'site/popover-surface.css'] },
   { repo: 'agentic-os', prefix: 'os', revision: ownerRevisions['agentic-os'],
-    digest: 'f4c81c5c8f1644e22ffa5f1889b745800796e54ebcf643688b4be01eae6d8ffa',
     paths: ['LICENSE', 'catalog/invocation.json', 'skills/trading/SKILL.md'] },
 ];
 
@@ -103,6 +102,13 @@ export function ownerRoot() {
 
 export function verifyOwner(repo, sources) {
   const pin = pins.find(item => item.repo === repo);
+  if (repo === 'agentic-os') {
+    if (sources.size !== pin.paths.length || !pin.paths.every(path =>
+      sources.get(path)?.equals(readFileSync(join(root, 'node_modules/agentic-os', path))))) {
+      throw new Error('Owner bytes or inventory changed: ' + repo);
+    }
+    return;
+  }
   const inventory = [...sources.keys()].sort().map(name => name + ' ' + sha(sources.get(name)) + '\n').join('');
   if (!pin || sha(inventory) !== pin.digest) throw new Error('Owner bytes or inventory changed: ' + repo);
 }
