@@ -33,7 +33,7 @@
     "predev": "node node_modules/agentic-os/bin/installed-dependencies.mjs"
   },
   "devDependencies": {
-    "agentic-os": "https://codeload.github.com/huijoohwee/agentic-os/tar.gz/07471ee2fcb4a23b94750df3a76636108bd8ffc9",
+    "agentic-os": "https://codeload.github.com/huijoohwee/agentic-os/tar.gz/1953a221edc51646105a79644d09aef1f5f017df",
     "esbuild": "0.25.12"
   },
   "dependencies": {
