@@ -78,7 +78,7 @@ export function readPinnedBytes(repoRoot, revision, path, maxBuffer = 500000) {
 }
 const pins = [
   { repo: 'agentic-base', prefix: 'base', revision: ownerRevisions['agentic-base'],
-    digest: 'e2de97c2f84386ba4b8d7003b92aed0565bdbe0216785e0df49140e56cf09fad',
+    digest: '5878689bca21ebdba9e8109803e307a84b7c9eb5b6002542352699de9fa2f3a7',
     paths: ['LICENSE', ...['index','record-workspace','record-field-controls','record-fields','record-links','schema','engine','errors','projectors','query','adapters/indexeddb','adapters/memory'].map(name => 'src/' + name + '.mjs'),
       "src/relational-table.mjs",
       'packages/views-react/dist/browser-data-view.js', 'packages/views-react/dist/browser-data-view.css'] },
@@ -86,7 +86,7 @@ const pins = [
     digest: '7394aae6ee7d831e76e428e3bdc6b4852e0a0ded579ee5e81462a8a49f735367',
     paths: ['LICENSE', 'sheets/core.mjs', 'sheets/schema.mjs', 'sheets/formula.mjs'] },
   { repo: 'agentic-design-system', prefix: 'design', revision: ownerRevisions['agentic-design-system'],
-    digest: 'a108e75723ff9871016c6c7140ebe92cbabf2ad9dce2aadfffd2b1a04b8b6ad6',
+    digest: '339023724b8b4c767b14a4f0e21c5fc796cc2d7761de39c6ab1da49be28f455a',
     paths: ['LICENSE', 'site/annotation-targets.js', 'site/favicon.svg', 'site/vendor/shared-ui-profile.css', 'site/collection-layout.css', 'site/dashboard.mjs', 'site/dashboard-range.mjs', 'site/dashboard-range.css', 'site/THIRD-PARTY-NOTICES.txt',
       'site/panel-section.js', 'site/panel-section.css', 'site/toolbar-icons.js', 'site/icons.json', 'site/key-type-value.js', 'site/floating-panel.js', 'site/floating-panel.css', 'site/hover.css',
       'site/skills-commands.js', 'site/skills-commands.css', 'site/collection-layout.js', 'site/toolbar.css',
