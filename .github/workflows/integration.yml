@@ -33,7 +33,7 @@ jobs:
           node-version: 22
 
       - name: Enforce shared owner reuse
-        uses: huijoohwee/agentic-os/.github/actions/owner-reuse@a91d749c3dc86d37b303ba13fc236a982932462f
+        uses: huijoohwee/agentic-os/.github/actions/owner-reuse@53769e9094c96c9d3e57f7a562f9377d4b294d66
         with:
           baseline: 64463f80b82064066b39fa2138c3b81b04b2edec
 
@@ -76,7 +76,7 @@ jobs:
           fetch-depth: 1
 
       - name: Qualify registered fleet reuse
-        uses: huijoohwee/agentic-os/.github/actions/fleet-reuse@a91d749c3dc86d37b303ba13fc236a982932462f
+        uses: huijoohwee/agentic-os/.github/actions/fleet-reuse@53769e9094c96c9d3e57f7a562f9377d4b294d66
 
       - name: Install dependencies
         run: npm ci --no-audit --no-fund
